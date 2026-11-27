@@ -114,11 +114,20 @@
       return { kg: x.kg != null ? x.kg : 0, reps: x.reps != null ? x.reps : defReps(unit) };
     });
   }
-  function lastLogged(name, unit, excludeKey) {
+  // History is keyed by exercise (its "history" key, else its name) AND version:
+  // a different machine or version never compares with the usual one.
+  // Pass variant === undefined to match any version.
+  function lastLogged(name, unit, excludeKey, variant) {
     var k = String(name).toLowerCase();
     for (var i = D.log.length - 1; i >= 0; i--) {
       var L = D.log[i]; if (L.key === excludeKey) continue;
-      for (var j = 0; j < L.ex.length; j++) { var e = L.ex[j]; if (e.name.toLowerCase() === k && (!unit || e.unit === unit) && e.sets.length) return { date: L.date, sets: e.sets, unit: e.unit }; }
+      for (var j = 0; j < L.ex.length; j++) {
+        var e = L.ex[j];
+        if (String(e.hkey || e.name).toLowerCase() !== k || !e.sets.length) continue;
+        if (unit && e.unit !== unit) continue;
+        if (variant !== undefined && (e.variant || null) !== (variant || null)) continue;
+        return { date: L.date, sets: e.sets, unit: e.unit, variant: e.variant || null };
+      }
     }
     return null;
   }
@@ -127,25 +136,88 @@
     programSessions().forEach(function (s) { s.ex.forEach(function (e) { if (!hit && e.name.toLowerCase() === k) hit = e; }); });
     return hit;
   }
+  function varName(v) { return v && typeof v === 'object' ? v.name : v; }
+  function varUnit(vars, name) { for (var i = 0; i < vars.length; i++) if (varName(vars[i]) === name && typeof vars[i] === 'object' && vars[i].unit) return vars[i].unit; return null; }
+  function effVariant(e) { return e.alt ? null : (e.ver || (e.vars.length ? varName(e.vars[0]) : null)); }
+  function defVariant(e) { return e.defVar !== undefined ? e.defVar : (e.vars.length ? varName(e.vars[0]) : null); }
+  function planApplies(e) { return !e.alt && e.planUnit === e.unit && (effVariant(e) || null) === (defVariant(e) || null); }
+  function hkeyOf(e) { return e.alt || e.hkey || e.name; }
+  function seedFor(e, variant) {
+    var s = e.seed || [];
+    for (var i = 0; i < s.length; i++) if ((s[i].variant || null) === (variant || null) && s[i].unit === e.unit) return s[i];
+    return null;
+  }
+  function normSeed(pe, vars) {
+    var L = pe.last; if (!L) return [];
+    if (!Array.isArray(L)) L = [L];
+    var def = pe.variant || (vars.length ? varName(vars[0]) : null);
+    return L.map(function (x) {
+      var v = x.variant || def, u = x.unit || (v && varUnit(vars, v)) || pe.unit || 'kg';
+      return { date: x.date, variant: v, unit: u, sets: normSets(x.sets, u) };
+    });
+  }
+  // Fill the sets from (1) this app's history for this exact version, (2) the latest numbers
+  // in the program's "last", or (3) the program's planned sets.
+  function fillSets(e, sid) {
+    var v = effVariant(e);
+    var h = lastLogged(hkeyOf(e), e.unit, sid ? runKey(sid) : null, v);
+    var seed = !e.alt ? seedFor(e, v) : null;
+    var src = h ? h.sets : seed ? seed.sets : (planApplies(e) ? e.plan : []);
+    var n = Math.max(e.plan.length, 1); e.sets = [];
+    for (var k = 0; k < n; k++) { var x = src[k] || src[src.length - 1]; e.sets.push({ kg: x ? x.kg : (e.unit === 'kg' ? '' : 0), reps: x ? x.reps : defReps(e.unit), done: false }); }
+    e.done = false; e.open = false;
+  }
   function mkEx(pe, i, sid) {
-    var unit = pe.unit || 'kg';
-    var plan = normSets(pe.sets != null ? pe.sets : 2, unit);
-    var h = lastLogged(pe.name, unit, sid ? runKey(sid) : null);
-    var src = h ? h.sets : plan;
-    var n = Math.max(plan.length, 1), sets = [];
-    for (var k = 0; k < n; k++) { var v = src[k] || src[src.length - 1]; sets.push({ kg: v ? v.kg : (unit === 'kg' ? '' : 0), reps: v ? v.reps : defReps(unit), done: false }); }
-    return { id: (pe.id || 'e' + i) + '-' + Date.now().toString(36) + i, group: pe.group || 'list', name: pe.name, target: pe.target || n + ' sets', unit: unit, planUnit: unit, vars: pe.variants || [], alts: pe.alternatives || [], plan: plan, sets: sets, done: false, open: false, alt: null, ver: null };
+    var vars = pe.variants || [], ver = pe.variant || null;
+    var planUnit = pe.unit || 'kg';
+    var unit = (ver && varUnit(vars, ver)) || planUnit;
+    var plan = normSets(pe.sets != null ? pe.sets : 2, planUnit);
+    var e = { id: (pe.id || 'e' + i) + '-' + Date.now().toString(36) + i, group: pe.group || 'list', name: pe.name, hkey: pe.history || null, target: pe.target || plan.length + ' sets',
+      unit: unit, baseUnit: planUnit, defVar: ver || (vars.length ? varName(vars[0]) : null), planUnit: planUnit, vars: vars, alts: pe.alternatives || [], plan: plan, seed: normSeed(pe, vars),
+      note: pe.note || null, top: pe.top || null, reps: pe.reps || null, step: pe.step || null, sets: [], done: false, open: false, alt: null, ver: ver };
+    fillSets(e, sid);
+    return e;
   }
   function work(sid) {
     if (!D.work[sid]) { var s = getSession(sid); D.work[sid] = (s ? s.ex : []).map(function (pe, i) { return mkEx(pe, i, sid); }); }
     return D.work[sid];
   }
   function prevOf(e, sid) {
-    var nm = e.alt || e.name;
-    var h = lastLogged(nm, e.unit, runKey(sid));
+    var v = effVariant(e);
+    var h = lastLogged(hkeyOf(e), e.unit, runKey(sid), v);
     if (h) return { sets: h.sets, date: h.date };
-    if (!e.alt && e.plan && e.plan.length && e.planUnit === e.unit && (e.unit !== 'kg' || e.plan.some(function (s) { return num(s.kg) !== null; }))) return { sets: e.plan, plan: true };
+    var seed = !e.alt ? seedFor(e, v) : null;
+    if (seed) return { sets: seed.sets, date: seed.date, seed: true };
+    if (planApplies(e) && e.plan.length && (e.unit !== 'kg' || e.plan.some(function (s) { return num(s.kg) !== null; }))) return { sets: e.plan, plan: true };
     return { sets: [] };
+  }
+  // Rep ranges: explicit "top"/"reps" in the program, else read from the target text
+  // ("Top set 4–6, then 2 × 8–10" → top 4–6, back-off 8–10).
+  function rangeFor(e, k) {
+    var found = String(e.target || '').match(/(\d+)\s*[–-]\s*(\d+)/g) || [];
+    var pr = function (s) { var m = s.match(/(\d+)\s*[–-]\s*(\d+)/); return [+m[1], +m[2]]; };
+    var isTop = /top set/i.test(e.target || '');
+    var top = e.top || (isTop && found[0] ? pr(found[0]) : null);
+    var reps = e.reps || (found.length ? pr(found[isTop && found.length > 1 ? 1 : 0]) : null);
+    return k === 0 && top ? top : reps;
+  }
+  // Double progression: reach the top of the range on every set, then add the smallest step.
+  function suggestion(e, sid, prev) {
+    var hasAppHistory = !!lastLogged(hkeyOf(e), e.unit, runKey(sid), effVariant(e));
+    if (e.note && !e.alt && !hasAppHistory && (effVariant(e) || null) === (defVariant(e) || null)) return e.note;
+    if (!prev.sets.length) return e.unit === 'kg' ? 'First time: pick a starting weight' : 'First time: log what you do';
+    if (e.unit === 'km') return 'Suggestion: ' + (topOf(prev.sets, 'km') + 0.5) + ' km';
+    if (e.unit === 's') return 'Same hold, add seconds when it feels easy';
+    if (e.unit === 'bw') return 'Suggestion: as planned';
+    var w = topOf(prev.sets, 'kg');
+    if (prev.plan) return 'Suggestion: start at ' + w + ' kg';
+    var rng = prev.sets.map(function (s, k) { return rangeFor(e, k); });
+    if (!rng[0]) return 'Suggestion: same weight, one more rep';
+    var allTop = prev.sets.every(function (s, k) { return (num(s.reps) || 0) >= rng[k][1]; });
+    if (allTop) return 'Top of the range on every set: go to ' + r1(w + (e.step || 2.5)) + ' kg';
+    var top = rangeFor(e, 0), back = rangeFor(e, 1);
+    var aim = top && back && top[1] !== back[1] && prev.sets.length > 1 ? 'top set ' + top[1] + ', back-off ' + back[1] : back[1] + ' on every set';
+    return 'Stay at ' + w + ' kg: aim for ' + aim;
   }
   function topOf(sets, unit) {
     if (!sets.length) return null;
@@ -194,15 +266,30 @@
     ss.running = false; ss.start = null;
     var exs = work(sid);
     var doneEx = exs.filter(function (e) { return e.sets.some(function (x) { return x.done; }); });
+    function row(e, sets, assumed) {
+      return { name: e.alt || e.name, hkey: hkeyOf(e), planned: e.alt ? e.name : null, variant: effVariant(e), unit: e.unit, target: e.target, assumed: assumed || undefined,
+        sets: sets.map(function (x) { return { kg: e.unit === 'kg' ? num(x.kg) : 0, reps: num(x.reps) || 0 }; }) };
+    }
+    // Blank means done as planned: an exercise left unticked in a lift session is logged as
+    // last time's weight and reps (bodyweight and timed: the planned reps/seconds).
+    // Runs are the exception: an unticked run just hasn't happened yet.
+    var assumed = [], skipped = [];
+    exs.forEach(function (e) {
+      if (doneEx.indexOf(e) >= 0) return;
+      if (s.kind === 'run') { skipped.push(e.alt || e.name); return; }
+      var prev = prevOf(e, sid), src;
+      if (e.unit === 'kg') src = prev.sets.length && !prev.plan ? prev.sets : e.sets;
+      else src = !e.alt && e.planUnit === e.unit && e.plan.length ? e.plan : (prev.sets.length ? prev.sets : e.sets);
+      if (!src.length || (e.unit === 'kg' && src.some(function (x) { return num(x.kg) === null; }))) { skipped.push(e.alt || e.name); return; }
+      assumed.push(row(e, src, true)); e.logged = true; e.assumed = true;
+    });
     var entry = {
       key: runKey(sid), date: new Date().toISOString(), week: D.week, sid: sid, name: s.name, focus: s.focus, kind: s.kind, ms: ss.acc,
       warm: s.warmup ? !!D.warm[sid] : null,
-      ex: doneEx.map(function (e) {
-        return { name: e.alt || e.name, planned: e.alt ? e.name : null, variant: e.ver, unit: e.unit, target: e.target,
-          sets: e.sets.filter(function (x) { return x.done; }).map(function (x) { return { kg: e.unit === 'kg' ? num(x.kg) : 0, reps: num(x.reps) || 0 }; }) };
-      }),
-      skipped: exs.filter(function (e) { return doneEx.indexOf(e) < 0; }).map(function (e) { return e.alt || e.name; })
+      ex: doneEx.map(function (e) { return row(e, e.sets.filter(function (x) { return x.done; })); }).concat(assumed),
+      skipped: skipped
     };
+    S.lastAssumed = assumed.length;
     doneEx.forEach(function (e) { e.logged = true; });
     var at = -1; D.log.forEach(function (L, i) { if (L.key === entry.key) at = i; });
     if (at >= 0) D.log[at] = entry; else D.log.push(entry);
@@ -232,7 +319,7 @@
       L.ex.forEach(function (e) {
         var sets = e.sets.map(function (x) { return e.unit === 'kg' ? (x.kg == null ? '?' : x.kg) + '×' + x.reps : x.reps; }).join(', ');
         var tail = e.unit === 'kg' ? ' kg×reps' : ' ' + UNIT[e.unit].rep;
-        out.push('  - ' + e.name + (e.variant ? ' [' + e.variant + ']' : '') + (e.planned ? ' (swapped for ' + e.planned + ')' : '') + ': ' + sets + tail + (e.target ? '  — plan: ' + e.target : ''));
+        out.push('  - ' + e.name + (e.variant ? ' [' + e.variant + ']' : '') + (e.planned ? ' (swapped for ' + e.planned + ')' : '') + ': ' + sets + tail + (e.assumed ? ' (not ticked, assumed as last time)' : '') + (e.target ? '  — plan: ' + e.target : ''));
       });
       if (L.skipped && L.skipped.length) out.push('  - Skipped: ' + L.skipped.join(', '));
       out.push('');
@@ -398,7 +485,7 @@
     h += '<div class="swipe-actions' + (rev ? ' show' : '') + '">' + (e.done ? '<button class="btn-undo" data-act="undoEx" data-i="' + i + '">↺ Undo</button>' : '') + '<button class="btn-del" data-act="delEx" data-i="' + i + '">Delete</button></div>';
     h += '<div class="card' + (e.done ? ' done' : '') + (open ? ' open' : '') + (rev ? ' shifted' : '') + '" data-swipe="' + i + '" data-revw="' + revW + '" data-done="' + (e.done ? 1 : 0) + '" style="transform:translateX(' + (rev ? revW : 0) + 'px)">';
     h += '<div class="card-main"><button class="ex-badge ' + badgeCls + '" data-act="toggleEx" data-i="' + i + '" aria-label="' + (e.done ? 'Mark not done' : 'Log as suggested') + '">' + (e.done ? I.check(COL.ink) : (i + 1)) + '</button>';
-    h += '<button class="ex-title" data-card-open="1" data-act="openEx" data-i="' + i + '"><span class="ex-name">' + esc(e.alt || e.name) + (e.alt ? I.swap : '') + '</span><span class="ex-target">' + esc(e.ver ? e.ver + ' · ' + e.target : e.target) + '</span></button>';
+    h += '<button class="ex-title" data-card-open="1" data-act="openEx" data-i="' + i + '"><span class="ex-name">' + esc(e.alt || e.name) + (e.alt ? I.swap : '') + '</span><span class="ex-target">' + esc(e.vars.length > 1 && effVariant(e) ? effVariant(e) + ' · ' + e.target : e.target) + '</span></button>';
     h += '<span class="ex-sum"><b style="color:' + sumColor + '">' + (e.done && t.up ? I.pb : '') + esc(summary) + '</b><small style="color:' + (e.done && t.up ? COL.pink : COL.muted) + '">' + esc(sumLabel) + '</small></span></div>';
     if (open) {
       var cols = e.unit === 'kg' ? '20px minmax(0,1fr) minmax(0,1fr)' : '20px minmax(0,1fr)';
@@ -473,9 +560,9 @@
     var list = work(s.id), sid = s.id;
     if (!list.length) { S.screen = 'session'; return renderSession(); }
     var xi = Math.min(S.exIdx || 0, list.length - 1), E = list[xi], EU = UNIT[E.unit];
-    var planned = E.vars.length ? E.vars : ['As planned'];
+    var planned = E.vars.length ? E.vars.map(varName) : ['As planned'];
     var tabs = planned.concat(['Alternative']);
-    var curTab = (E.alt || S.picking) ? 'Alternative' : (E.ver || planned[0]);
+    var curTab = (E.alt || S.picking) ? 'Alternative' : (effVariant(E) || planned[0]);
     var h = '<div class="row between"><button class="btn-back" data-act="backToSession">' + I.back + esc(s.kind === 'run' ? 'Runs' : s.kind === 'free' && !s.saved ? 'Workout' : s.name) + '</button>' +
       '<button class="btn-icon" data-act="openMenu" aria-label="Exercise options">' + I.dots + '</button></div>';
     h += '<div class="stack g6"><h1 class="h-lg">' + esc(E.alt || E.name) + '</h1><span style="font-size:14px;color:' + (E.alt ? COL.pink : COL.muted) + '">' + esc(E.alt ? 'Instead of ' + E.name + ' · same sets and rest' : E.target) + '</span></div>';
@@ -485,8 +572,15 @@
 
     if (curTab === 'Alternative' && (!E.alt || S.picking)) {
       var aq = S.aq || '', at = aq.trim().toLowerCase();
-      var base = E.alts.map(function (n, k) { return { name: n, why: k === 0 ? 'Closest match' : 'From your plan' }; });
-      var pool = at ? base.concat(libraryPool().filter(function (n) { return E.alts.indexOf(n) < 0 && n !== E.name; }).map(function (n) { return { name: n, why: 'From your library' }; }))
+      // Supersets are free weights only: never offer a machine or cable swap there.
+      var okHere = function (n) {
+        if (E.group !== 'ss') return true;
+        if (/machine|cable|smith|pulldown|pec deck|stack|pallof|leg press|hack squat|ham(string)? curl|leg ext/i.test(n)) return false;
+        var pe = programExercise(n);
+        return !(pe && (pe.variants || []).some(function (v) { return /machine|cable/i.test(varName(v)); }));
+      };
+      var base = E.alts.filter(okHere).map(function (n, k) { return { name: n, why: k === 0 ? 'Closest match' : 'From your plan' }; });
+      var pool = at ? base.concat(libraryPool().filter(function (n) { return E.alts.indexOf(n) < 0 && n !== E.name && okHere(n); }).map(function (n) { return { name: n, why: 'From your library' }; }))
         .filter(function (o) { return o.name.toLowerCase().indexOf(at) >= 0; }).slice(0, 4) : base;
       h += '<div class="panel p14"><span class="eyebrow tight">' + (at ? 'Matches' : 'Best alternatives') + '</span>' + pool.map(function (o) {
         var b = lastBadge(o.name);
@@ -499,11 +593,10 @@
     if (E.alt && !S.picking) h += '<div class="swapline"><span class="flex1" style="font-size:14px">Swapped to <b style="font-weight:600;color:#f6f68c">' + esc(E.alt) + '</b></span><button data-act="changeAlt">Change</button></div>';
 
     var prev = prevOf(E, sid), lt = topOf(prev.sets, E.unit);
-    var heading = prev.sets.length ? (prev.plan ? 'From your program' : 'Last time · ' + niceDate(prev.date)) : 'First time';
+    var vName = effVariant(E);
+    var heading = prev.sets.length ? (prev.plan ? 'From your program' : 'Last time' + (vName && E.vars.length > 1 ? ' · ' + vName : '') + (prev.date ? ' · ' + niceDate(prev.date) : '')) : (vName && E.vars.length > 1 ? 'First time on ' + vName : 'First time');
     var line = prev.sets.length ? prev.sets.map(function (x) { return E.unit === 'kg' ? (x.kg == null ? '–' : x.kg) + ' × ' + x.reps : x.reps + ' ' + EU.rep; }).join(' · ') : 'No history yet';
-    var hint = lt === null ? (E.unit === 'kg' ? 'First time: pick a starting weight' : 'First time: log what you do')
-      : prev.plan ? (E.unit === 'kg' ? 'Suggestion: start at ' + lt + ' kg' : 'Suggestion: as planned')
-      : E.unit === 'kg' ? 'Suggestion: ' + (lt + 2.5) + ' kg' : E.unit === 'km' ? 'Suggestion: ' + (lt + 0.5) + ' km' : 'Suggestion: same as last time';
+    var hint = suggestion(E, sid, prev);
     h += '<div class="last"><span class="eyebrow tight">' + esc(heading) + '</span><span class="tabnum" style="font-size:15px;font-weight:600">' + esc(line) + '</span><span class="hint">' + I.up + esc(hint) + '</span></div>';
 
     var cols = E.unit === 'kg' ? '44px minmax(0,1fr) minmax(0,1fr) 52px' : '44px minmax(0,1fr) 52px';
@@ -591,12 +684,10 @@
   }
   function resetTo(e, alt) {
     e.alt = alt;
-    var h = lastLogged(alt || e.name, e.unit);
-    var src = h ? h.sets : alt ? [] : e.plan;
-    var n = Math.max(e.plan.length, 1); e.sets = [];
-    for (var k = 0; k < n; k++) { var v = src[k] || src[src.length - 1]; e.sets.push({ kg: v ? v.kg : (e.unit === 'kg' ? '' : 0), reps: v ? v.reps : defReps(e.unit), done: false }); }
-    e.done = false; e.open = false;
+    e.unit = alt ? (lastLogged(alt) || {}).unit || e.baseUnit : ((e.ver && varUnit(e.vars, e.ver)) || e.baseUnit);
+    fillSets(e, S.sid);
   }
+
   function addExercise(name, chosenUnit) {
     var s = cur(), h = lastLogged(name), pe = programExercise(name);
     var unit = h ? h.unit : pe ? (pe.unit || 'kg') : chosenUnit;
@@ -648,7 +739,7 @@
     logSession: function () {
       var s = cur(); logSession(S.sid);
       go('week', { revealed: null, adding: false, saving: false });
-      toast(s && s.kind === 'run' && !sess(s.id).done ? 'Run logged' : 'Session logged');
+      toast(s && s.kind === 'run' && !sess(s.id).done ? 'Run logged' : S.lastAssumed ? 'Session logged · ' + S.lastAssumed + ' unticked logged as last time' : 'Session logged');
     },
     openSessMenu: function () { S.sessMenuOpen = true; render(); },
     closeSessMenu: function () { S.sessMenuOpen = false; render(); },
@@ -685,8 +776,10 @@
     pickTab: function (el) {
       var v = el.dataset.a, xi = S.exIdx, e = work(S.sid)[xi];
       if (v === 'Alternative') { S.picking = !e.alt; S.aq = ''; return render(); }
-      if (e.alt) resetTo(e, null);
-      e.ver = v === 'As planned' ? null : v; S.picking = false; S.aq = ''; commit();
+      // Switching version switches history too (rule: a different version is a different exercise).
+      e.alt = null; e.ver = v === 'As planned' ? null : v;
+      e.unit = (e.ver && varUnit(e.vars, e.ver)) || e.baseUnit;
+      fillSets(e, S.sid); S.picking = false; S.aq = ''; commit();
     },
     chooseAlt: function (el) { resetTo(work(S.sid)[S.exIdx], el.dataset.a); S.picking = false; S.aq = ''; commit(); },
     changeAlt: function () { S.picking = true; render(); },

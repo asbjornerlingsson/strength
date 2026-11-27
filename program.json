@@ -1,65 +1,163 @@
 {
-  "name": "Strength — 3 lifts + 2 easy runs",
-  "updated": "2026-11-27T12:00",
+  "name": "Minimum-dose full body — 3 lifts + 2 easy runs",
+  "updated": "2026-11-27T14:00",
+  "weekSummary": "3 lifts + 2 easy runs · A + B only on a crazy week",
   "warmup": {
     "steps": [
       { "title": "Easy cardio · 5–8 min", "detail": "Bike, rower or a brisk incline walk until you're lightly sweating." },
-      { "title": "Mobility · ~2 min", "detail": "10 slow cat-cows, then 10 hip circles each way." },
-      { "title": "Build-up sets · 2 sets", "detail": "Light sets on your first lift: about half your top weight × 8, then about three-quarters × 4. Rest a minute between." }
+      { "title": "Mobility · ~2 min", "detail": "Slow cat-cows, then hip circles each way." },
+      { "title": "Build-up sets · 2 sets", "detail": "On your first lift: about 50% of your top weight × 8, then about 75% × 4." }
     ],
-    "note": "Don't skip it on back days."
+    "note": "The hip decides leg progression. Headache, dizziness or fog? Drop the intensity today."
   },
   "sessions": [
     {
       "id": "A", "name": "Session A", "focus": "Chest & quads", "minutes": 48, "days": ["Mon"], "kind": "lift",
       "exercises": [
-        { "id": "a1", "group": "main", "name": "Incline DB press", "target": "Top set 4–6, then 2 × 8–10", "unit": "kg", "sets": [[26, 6], [22, 9], [22, 8]], "variants": ["Dumbbell", "Machine"], "alternatives": ["Flat DB press", "Incline barbell bench", "Weighted dip"] },
-        { "id": "a2", "group": "main", "name": "Leg press", "target": "2 × 8–12", "unit": "kg", "sets": [[140, 10], [140, 10]], "alternatives": ["Hack squat", "Goblet squat", "Walking lunge"] },
-        { "id": "a3", "group": "main", "name": "Chest-supported row", "target": "2 × 8–12", "unit": "kg", "sets": [[30, 10], [30, 9]], "alternatives": ["Seated cable row", "Machine row", "1-arm DB row"] },
-        { "id": "a4", "group": "ss", "name": "Incline DB curl", "target": "10–12 reps · 2nd set dropset", "unit": "kg", "sets": [[12, 11], [12, 10]], "alternatives": ["Standard DB curl", "EZ-bar curl", "Concentration curl"] },
-        { "id": "a5", "group": "ss", "name": "Overhead triceps ext", "target": "10–12 reps · 2nd set dropset", "unit": "kg", "sets": [[20, 12], [20, 10]], "alternatives": ["DB skullcrusher", "EZ-bar skullcrusher", "Close-grip DB press"] },
-        { "id": "a6", "group": "fin", "name": "Lateral raise", "target": "1 × 12–15 · dropset", "unit": "kg", "sets": [[10, 14]], "alternatives": ["Cable lateral raise", "Machine lateral raise", "Overhead press"] },
-        { "id": "a7", "group": "fin", "name": "Dead bug", "target": "2 × 10 per side", "unit": "bw", "sets": [10, 10], "alternatives": ["Bird dog", "Pallof press", "Suitcase carry"] },
-        { "id": "a8", "group": "fin", "name": "Ab wheel rollout", "target": "2 × 8–10 from knees", "unit": "bw", "sets": [8, 8], "alternatives": ["Long-lever plank", "Body saw", "Barbell rollout"] }
+        { "id": "a1", "group": "main", "name": "Incline press", "target": "Top set 4–6, then 2 × 8–10 (~15% lighter)", "unit": "kg",
+          "top": [4, 6], "reps": [8, 10], "sets": [[45, 6], [37.5, 10], [37.5, 10]],
+          "variants": ["Dumbbell", "Machine"], "variant": "Machine",
+          "last": { "date": "2026-11-23", "variant": "Machine", "sets": [[45, 4], [45, 7]] },
+          "note": "Stay at 45 kg and get the top set to 6. Bench ~30° on dumbbells.",
+          "alternatives": ["Incline barbell bench", "Flat DB press", "Weighted dip"] },
+        { "id": "a2", "group": "main", "name": "Leg press", "target": "2 × 8–12", "unit": "kg", "reps": [8, 12], "sets": [[102, 10], [102, 10]],
+          "last": { "date": "2026-11-23", "sets": [[102, 8], [102, 10]] },
+          "note": "Go to 110 kg if the hip feels fine. Otherwise stay at 102.",
+          "alternatives": ["Hack squat", "Goblet squat", "Walking lunge"] },
+        { "id": "a3", "group": "main", "name": "Chest-supported row", "target": "2 × 8–12", "unit": "kg", "reps": [8, 12], "sets": [[70, 10], [70, 10]],
+          "last": { "date": "2026-11-23", "sets": [[70, 11], [70, 9]] },
+          "note": "Next: 72.5–75 kg.",
+          "alternatives": ["Machine row", "Seated cable row", "1-arm DB row"] },
+        { "id": "a4", "group": "ss", "name": "Incline DB curl", "target": "2 × 10–12 · 2nd set dropset", "unit": "kg", "reps": [10, 12], "sets": [[10, 12], [10, 12]],
+          "last": { "date": "2026-11-23", "sets": [[10, 12], [10, 10]] },
+          "note": "Aim for 12/12 at 10 kg, then go to 12 kg.",
+          "alternatives": ["Standard DB curl", "EZ-bar curl", "Concentration curl"] },
+        { "id": "a5", "group": "ss", "name": "Overhead triceps ext", "target": "2 × 10–12 · 2nd set dropset", "unit": "kg", "reps": [10, 12], "sets": [[30, 12], [30, 12]],
+          "last": { "date": "2026-11-23", "sets": [[30, 12], [30, 12]] },
+          "note": "12/12 done: go up one step.",
+          "alternatives": ["DB skullcrusher", "EZ-bar skullcrusher", "Close-grip DB press"] },
+        { "id": "a6", "group": "fin", "name": "Lateral raise", "target": "2 × 12–15 · last set dropset", "unit": "kg", "reps": [12, 15], "sets": [[46, 12], [46, 12]],
+          "variants": ["DB", "Cable", "Machine"], "variant": "Machine",
+          "last": [
+            { "date": "2026-11-23", "variant": "Machine", "sets": [[46, 12], [46, 10]] },
+            { "date": "2026-11-23", "variant": "DB", "sets": [[9, 15], [9, 11]] }
+          ],
+          "note": "Get to 15/15, then add weight.",
+          "alternatives": ["Cable lateral raise", "Machine lateral raise", "Overhead press"] },
+        { "id": "a7", "group": "fin", "name": "Dead bug", "target": "2 × 10 per side", "unit": "bw", "reps": [10, 10], "sets": [10, 10],
+          "last": { "date": "2026-11-23", "sets": [10, 10] },
+          "alternatives": ["Bird dog", "Pallof press", "Suitcase carry"] },
+        { "id": "a8", "group": "fin", "name": "Ab wheel rollout", "target": "2 × 8–10 from knees", "unit": "bw", "reps": [8, 10], "sets": [8, 8],
+          "variants": ["Ab wheel", { "name": "Long-lever plank", "unit": "s" }], "variant": "Long-lever plank",
+          "last": { "date": "2026-11-23", "variant": "Long-lever plank", "unit": "s", "sets": [45, 45] },
+          "note": "Add a few seconds to each hold.",
+          "alternatives": ["Body saw", "Barbell rollout"] }
       ]
     },
     {
       "id": "B", "name": "Session B", "focus": "Back & hams", "minutes": 48, "days": ["Thu"], "kind": "lift",
       "exercises": [
-        { "id": "b1", "group": "main", "name": "Lat pulldown", "target": "Top set 6–8, then 1 × 10–12", "unit": "kg", "sets": [[55, 7], [47.5, 11]], "alternatives": ["Assisted pull-up", "Neutral-grip pulldown", "Chest-supported row"] },
-        { "id": "b2", "group": "main", "name": "Seated hamstring curl", "target": "2 × 10–12", "unit": "kg", "sets": [[40, 11], [40, 10]], "alternatives": ["Lying ham curl", "Nordic curl", "Light RDL"] },
-        { "id": "b3", "group": "main", "name": "Incline dumbbell press", "target": "3 × 8–12", "unit": "kg", "sets": [[22, 10], [22, 9], [22, 8]], "alternatives": ["Machine chest press", "Incline barbell bench", "Flat DB press"] },
-        { "id": "b4", "group": "ss", "name": "EZ / DB skullcrusher", "target": "10–12 reps · 2nd set dropset", "unit": "kg", "sets": [[25, 11], [25, 10]], "alternatives": ["Overhead DB ext", "Close-grip DB press", "EZ-bar overhead ext"] },
-        { "id": "b5", "group": "ss", "name": "Hammer curl", "target": "10–12 reps · 2nd set dropset", "unit": "kg", "sets": [[14, 11], [14, 10]], "alternatives": ["Cross-body hammer curl", "Standard DB curl", "EZ-bar curl"] },
-        { "id": "b6", "group": "fin", "name": "Lateral raise", "target": "1 × 12–15 · dropset", "unit": "kg", "sets": [[10, 14]], "alternatives": ["Cable lateral raise", "Machine lateral raise", "Overhead press"] },
-        { "id": "b7", "group": "fin", "name": "Pallof press", "target": "2 × 12 per side", "unit": "bw", "sets": [12, 12], "alternatives": ["Bird dog", "Dead bug", "Suitcase carry"] },
-        { "id": "b8", "group": "fin", "name": "Ab wheel rollout", "target": "2 × 8–10 from knees", "unit": "bw", "sets": [8, 8], "alternatives": ["Long-lever plank", "Body saw", "Barbell rollout"] }
+        { "id": "b1", "group": "main", "name": "Lat pulldown", "history": "Lat pulldown (top set)", "target": "Top set 6–8, then 1 × 10–12 (~15% lighter)", "unit": "kg",
+          "top": [6, 8], "reps": [10, 12], "sets": [[75, 8], [64, 12]],
+          "last": { "date": "2026-11-25", "sets": [[70, 8], [70, 12]] },
+          "note": "Back to 75 kg and get the top set to 8. Best so far: 75 × 6/10.",
+          "alternatives": ["Assisted pull-up", "Neutral-grip pulldown", "Chest-supported row"] },
+        { "id": "b2", "group": "main", "name": "Seated hamstring curl", "target": "2 × 10–12", "unit": "kg", "reps": [10, 12], "sets": [[75, 12], [75, 12]],
+          "last": { "date": "2026-11-25", "sets": [[75, 12], [75, 12]] },
+          "note": "Go to 80 kg (it's lowered from 95 for the hip).",
+          "alternatives": ["Lying ham curl", "Nordic curl", "Light RDL"] },
+        { "id": "b3", "group": "main", "name": "Incline dumbbell press", "target": "3 × 8–12", "unit": "kg", "reps": [8, 12], "sets": [[25, 12], [25, 10], [25, 10]],
+          "last": { "date": "2026-11-25", "sets": [[25, 12], [25, 8]] },
+          "note": "Get to 12/10 at 25 kg, then 26–27.5.",
+          "alternatives": ["Machine chest press", "Incline barbell bench", "Flat DB press"] },
+        { "id": "b4", "group": "ss", "name": "EZ / DB skullcrusher", "target": "2 × 10–12 · 2nd set dropset", "unit": "kg", "reps": [10, 12], "sets": [[24, 12], [24, 12]],
+          "last": { "date": "2026-11-25", "sets": [[24, 12], [24, 12]] },
+          "note": "12/12 done: go to 26 kg.",
+          "alternatives": ["Overhead DB ext", "Close-grip DB press", "EZ-bar overhead ext"] },
+        { "id": "b5", "group": "ss", "name": "Hammer curl", "target": "2 × 10–12 · 2nd set dropset", "unit": "kg", "reps": [10, 12], "sets": [[12, 12], [12, 12]],
+          "last": { "date": "2026-11-25", "sets": [[12, 12], [12, 12]] },
+          "note": "12/12 done: go to 14 kg.",
+          "alternatives": ["Cross-body hammer curl", "Standard DB curl", "EZ-bar curl"] },
+        { "id": "b6", "group": "fin", "name": "Lateral raise", "target": "2 × 12–15 · last set dropset", "unit": "kg", "reps": [12, 15], "sets": [[6, 15], [6, 13]],
+          "variants": ["DB", "Cable", "Machine"], "variant": "Cable",
+          "last": [
+            { "date": "2026-11-25", "variant": "Cable", "sets": [[6, 15], [6, 13]] },
+            { "date": "2026-11-23", "variant": "Machine", "sets": [[46, 12], [46, 10]] },
+            { "date": "2026-11-23", "variant": "DB", "sets": [[9, 15], [9, 11]] }
+          ],
+          "note": "Get to 15/15 at 6 kg, then 7.",
+          "alternatives": ["Cable lateral raise", "Machine lateral raise", "Overhead press"] },
+        { "id": "b7", "group": "fin", "name": "Pallof press", "target": "2 × 12 per side", "unit": "kg", "reps": [12, 12], "sets": [[9, 12], [9, 12]],
+          "last": { "date": "2026-11-25", "sets": [[9, 12], [9, 12]] },
+          "note": "As planned.",
+          "alternatives": ["Bird dog", "Dead bug", "Suitcase carry"] },
+        { "id": "b8", "group": "fin", "name": "Ab wheel rollout", "target": "2 × 8–10 from knees", "unit": "bw", "reps": [8, 10], "sets": [8, 8],
+          "variants": ["Ab wheel", { "name": "Long-lever plank", "unit": "s" }], "variant": "Long-lever plank",
+          "last": { "date": "2026-11-11", "variant": "Long-lever plank", "unit": "s", "sets": [30, 30] },
+          "alternatives": ["Body saw", "Barbell rollout"] }
       ]
     },
     {
       "id": "C", "name": "Session C", "focus": "Legs & arms", "minutes": 45, "days": ["Fri"], "kind": "lift",
       "exercises": [
-        { "id": "c1", "group": "main", "name": "Leg press or hack squat", "target": "Top set 6–8, then 1 × 10–12", "unit": "kg", "sets": [[160, 7], [135, 11]], "alternatives": ["Hack squat", "Goblet squat", "Bulgarian split squat"] },
-        { "id": "c2", "group": "main", "name": "Machine chest press", "target": "3 × 8–12", "unit": "kg", "sets": [[45, 10], [45, 9], [45, 8]], "alternatives": ["Flat DB press", "Incline DB press", "Weighted dip"] },
-        { "id": "c3", "group": "main", "name": "Lat pulldown", "target": "2 × 10–12", "unit": "kg", "sets": [[47.5, 11], [47.5, 10]], "alternatives": ["Assisted pull-up", "Seated cable row", "Chest-supported row"] },
-        { "id": "c4", "group": "ss", "name": "DB curl", "target": "10–12 reps · 2nd set dropset", "unit": "kg", "sets": [[12, 11], [12, 10]], "alternatives": ["EZ-bar curl", "Incline DB curl", "Cross-body hammer curl"] },
-        { "id": "c5", "group": "ss", "name": "Overhead triceps ext", "target": "10–12 reps · 2nd set dropset", "unit": "kg", "sets": [[20, 12], [20, 10]], "alternatives": ["DB skullcrusher", "EZ-bar overhead ext", "Close-grip DB press"] },
-        { "id": "c6", "group": "fin", "name": "Lateral raise", "target": "1 × 12–15 · dropset", "unit": "kg", "sets": [[10, 14]], "alternatives": ["Cable lateral raise", "Machine lateral raise", "Overhead press"] },
-        { "id": "c7", "group": "fin", "name": "Side plank", "target": "2 × 30 s per side", "unit": "s", "sets": [30, 30], "alternatives": ["Pallof press", "Bird dog", "Suitcase carry"] },
-        { "id": "c8", "group": "fin", "name": "Front plank", "target": "2 × 30–45 s", "unit": "s", "sets": [30, 30], "alternatives": ["Long-lever plank", "Body saw", "Ab wheel rollout"] }
+        { "id": "c1", "group": "main", "name": "Leg press or hack squat", "target": "Top set 6–8, then 1 × 10–12 (~15% lighter)", "unit": "kg",
+          "top": [6, 8], "reps": [10, 12], "sets": [[102, 8], [87.5, 12]],
+          "variants": ["Hack squat", "Leg press"], "variant": "Hack squat",
+          "last": [
+            { "date": "2026-11-20", "variant": "Hack squat", "sets": [[102, 6], [102, 10]] },
+            { "date": "2026-10-31", "variant": "Leg press", "sets": [[135, 8], [135, 12]] }
+          ],
+          "note": "Build back slowly: the hip decides.",
+          "alternatives": ["Goblet squat", "Bulgarian split squat"] },
+        { "id": "c2", "group": "main", "name": "Machine chest press", "target": "3 × 8–12 · straight sets", "unit": "kg", "reps": [8, 12], "sets": [[30, 12], [30, 12], [30, 12]],
+          "last": { "date": "2026-11-20", "sets": [[30, 12], [30, 12]] },
+          "note": "Go to 32.5–35 kg (best 35 × 10 on the usual machine).",
+          "alternatives": ["Flat DB press", "Incline DB press", "Weighted dip"] },
+        { "id": "c3", "group": "main", "name": "Lat pulldown", "history": "Lat pulldown (straight sets)", "target": "2 × 10–12 · straight sets", "unit": "kg", "reps": [10, 12], "sets": [[61, 12], [61, 12]],
+          "last": { "date": "2026-11-20", "sets": [[61, 12], [61, 10]] },
+          "note": "Get to 12/12 at 61 kg, then 63.",
+          "alternatives": ["Assisted pull-up", "Seated cable row", "Chest-supported row"] },
+        { "id": "c4", "group": "ss", "name": "DB curl", "target": "2 × 10–12 · 2nd set dropset", "unit": "kg", "reps": [10, 12], "sets": [[14, 10], [14, 10]],
+          "last": { "date": "2026-11-20", "sets": [[14, 8], [14, 8]] },
+          "note": "Get to 10/10 at 14 kg.",
+          "alternatives": ["EZ-bar curl", "Incline DB curl", "Cross-body hammer curl"] },
+        { "id": "c5", "group": "ss", "name": "Overhead triceps ext", "target": "2 × 10–12 · 2nd set dropset", "unit": "kg", "reps": [10, 12], "sets": [[30, 12], [30, 12]],
+          "last": { "date": "2026-11-20", "sets": [[30, 10], [30, 8]] },
+          "note": "Get to 12/12 at 30 kg.",
+          "alternatives": ["DB skullcrusher", "EZ-bar overhead ext", "Close-grip DB press"] },
+        { "id": "c6", "group": "fin", "name": "Lateral raise", "target": "2 × 12–15 · last set dropset", "unit": "kg", "reps": [12, 15], "sets": [[7, 12], [7, 12]],
+          "variants": ["DB", "Cable", "Machine"], "variant": "Cable",
+          "last": [
+            { "date": "2026-11-20", "variant": "Cable", "sets": [[7, 10], [7, 9]] },
+            { "date": "2026-11-23", "variant": "Machine", "sets": [[46, 12], [46, 10]] },
+            { "date": "2026-11-23", "variant": "DB", "sets": [[9, 15], [9, 11]] }
+          ],
+          "note": "Get to 12/12 at 7 kg.",
+          "alternatives": ["Cable lateral raise", "Machine lateral raise", "Overhead press"] },
+        { "id": "c7", "group": "fin", "name": "Side plank", "target": "2 × 30 s per side", "unit": "s", "sets": [30, 30],
+          "last": { "date": "2026-11-20", "sets": [30, 30] },
+          "alternatives": ["Pallof press", "Bird dog", "Suitcase carry"] },
+        { "id": "c8", "group": "fin", "name": "Front plank", "target": "2 × 30–45 s", "unit": "s", "sets": [45, 45],
+          "last": { "date": "2026-11-20", "sets": [45, 45] },
+          "note": "Switch to the long-lever plank, or add seconds.",
+          "alternatives": ["Long-lever plank", "Body saw", "Ab wheel rollout"] }
       ]
     },
     {
       "id": "R", "name": "Easy runs", "focus": "Wed + Sun · conversational pace", "minutes": 35, "days": ["Wed", "Sun"], "kind": "run",
       "exercises": [
-        { "id": "r1", "group": "run", "name": "Wed — Easy run", "target": "4–5 km · 6:00–6:30 /km", "unit": "km", "sets": [4.5] },
-        { "id": "r2", "group": "run", "name": "Sun — Long easy run", "target": "Build 5 → 8 km · 6:00–6:30 /km", "unit": "km", "sets": [6] }
+        { "id": "r1", "group": "run", "name": "Wed — Easy run", "target": "4–5 km · 6:00–6:30 /km", "unit": "km", "sets": [4.5],
+          "note": "Easy 6:00–6:30 /km. After lifting or on an off day." },
+        { "id": "r2", "group": "run", "name": "Sun — Long easy run", "target": "Build 5 → 8 km over the block · 6:00–6:30 /km", "unit": "km", "sets": [5],
+          "note": "Zones: easy 6:00–6:30 · steady 5:20–5:40 · tempo 5:05–5:15 · 5K 4:58 (PR 24:48)." }
       ]
     }
   ],
   "library": [
-    "Incline DB press", "Leg press", "Lat pulldown", "Chest-supported row", "Seated hamstring curl", "Machine chest press",
-    "Hack squat", "Lateral raise", "Hammer curl", "Incline DB curl", "Overhead triceps ext", "Cable fly", "Seated cable row",
-    "Goblet squat", "Face pull", "Dead bug", "Pallof press", "Side plank"
+    "Incline press", "Leg press", "Hack squat", "Chest-supported row", "Lat pulldown", "Seated hamstring curl", "Machine chest press",
+    "Incline dumbbell press", "Flat DB press", "Incline DB curl", "Standard DB curl", "DB curl", "Hammer curl", "EZ-bar curl",
+    "Overhead triceps ext", "EZ / DB skullcrusher", "DB skullcrusher", "Lateral raise", "Cable lateral raise", "Machine lateral raise",
+    "Face pull", "Seated cable row", "Goblet squat", "Bulgarian split squat", "Dead bug", "Pallof press", "Side plank", "Front plank",
+    "Long-lever plank", "Bird dog", "Suitcase carry"
   ]
 }
