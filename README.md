@@ -1,6 +1,6 @@
-# Back to It
+# Strength
 
-A gym-floor training log for your phone, built from the "Back to It — gym-floor redesign" canvas.
+A gym-floor training log for your phone, built from the original gym-floor design canvas.
 Plain HTML/CSS/JS with no build step. It works offline once loaded, and everything you log stays on the phone.
 
 ## Files
@@ -25,7 +25,7 @@ Your logged history is never touched by a program change. Sessions you haven't s
 
 ```json
 {
-  "name": "Back to It — 3 lifts + 2 easy runs",
+  "name": "Strength — 3 lifts + 2 easy runs",
   "updated": "2026-11-27T12:00",
   "weekSummary": "optional — replaces the line under THIS WEEK",
   "warmup": { "steps": [{ "title": "Easy cardio · 5–8 min", "detail": "…" }], "note": "optional pink line" },

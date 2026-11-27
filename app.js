@@ -1,4 +1,4 @@
-/* Back to It — gym-floor training log.
+/* Strength — gym-floor training log.
  * Plain JS, no build step. The plan comes from program.json (or a program pasted in the app);
  * everything you log is kept in localStorage on this device. */
 (function () {
@@ -6,7 +6,7 @@
 
   var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   var UNIT = { kg: { rep: 'reps', step: 1 }, bw: { rep: 'reps', step: 1 }, s: { rep: 'sec', step: 5 }, km: { rep: 'km', step: 0.5 } };
-  var STORE = 'backtoit.v1';
+  var STORE = 'strength.v1';
   var COL = { yellow: '#f6f68c', pink: '#f585b6', blue: '#1aa3f5', muted: '#9a9a9e', dim: '#6e6e73', ink: '#111', text: '#f6f6f2' };
   var GROUPS = [
     { key: 'main', label: 'Main lifts', color: COL.muted },
@@ -221,7 +221,7 @@
   function buildLogText() {
     var since = new Date(); since.setDate(since.getDate() - 42);
     var entries = D.log.filter(function (L) { return new Date(L.date) >= since; });
-    var out = ['Back to It — training log (last 6 weeks)', 'Program: ' + (PROGRAM.name || 'unnamed') + (PROGRAM.updated ? ' (updated ' + PROGRAM.updated + ')' : ''), ''];
+    var out = ['Strength — training log (last 6 weeks)', 'Program: ' + (PROGRAM.name || 'unnamed') + (PROGRAM.updated ? ' (updated ' + PROGRAM.updated + ')' : ''), ''];
     if (!entries.length) out.push('Nothing logged yet.');
     var week = null;
     entries.forEach(function (L) {
