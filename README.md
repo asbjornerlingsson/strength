@@ -14,10 +14,12 @@ Plain HTML/CSS/JS with no build step. It works offline once loaded, and everythi
 ## The loop with Claude
 
 1. Train and log in the app.
-2. On **This week**, tap **Copy log for Claude** and paste it into chat. You get the last 6 weeks: sets, swaps, skipped exercises and warm-ups.
+2. On **This week**, tap **•••**, then **Copy log for Claude**, and paste it into chat. You get the last 6 weeks: sets, swaps, skipped exercises and warm-ups.
 3. Claude sends back an updated program as JSON. Either:
-   - tap **Update program** in the app and paste it in (works right away, no redeploy), or
+   - tap **••• › Update program** in the app and paste it in (works right away, no redeploy), or
    - have Claude update `program.json` and redeploy the files.
+
+Swipe the day strip right to look back at earlier weeks, and tap a day to see what you logged. Custom workouts can be pinned to This week: swipe one left under Past workouts, or use the session's ••• menu.
 
 Your logged history is never touched by a program change. Sessions you haven't started this week switch to the new plan, and the ones you've started keep their sets.
 
@@ -61,7 +63,7 @@ Your logged history is never touched by a program change. Sessions you haven't s
 - **last**: your latest logged numbers from before this app (one entry, or a list with one per version, each with `date`, `sets` and `variant`). This is shown as "Last time" until the app has its own history.
 - **note**: the coach's next target. It shows as the hint until you've logged the exercise in the app; after that, the double-progression hint takes over.
 - **Blank means done as planned**: when you tap Log session, any lift exercise you didn't tick is logged as last time's weight and reps (bodyweight and timed holds: the planned reps or seconds). The copied log marks these entries. Runs are the exception, because an unticked run hasn't happened yet. To actually skip an exercise, swipe right on it and delete it.
-- **Supersets** (`group: "ss"`) never offer machine or cable swaps.
+- **Supersets** (`group: "ss"`) are logged in rounds (A1, B1, rest, A2, B2…) on one screen, and never offer machine or cable swaps.
 - Bump `updated` whenever the program changes. That's how the phone knows a deployed `program.json` is new.
 
 ## Running it

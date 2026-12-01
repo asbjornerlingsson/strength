@@ -27,8 +27,17 @@
     swap: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f585b6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Swapped exercise"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>',
     pb: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f585b6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Personal best"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
     up: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
-    search: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9a9a9e" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'
+    search: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9a9a9e" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+    history: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5V9H8"/><path d="M12 7.5V12l3 2"/></svg>',
+    copy: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg>',
+    program: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/></svg>',
+    pin: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v1H7v-1l3-3z"/><path d="M12 14v6"/></svg>',
+    swap24: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>',
+    add: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    tick: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>'
   };
+  var FULLDAY = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+  var MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   // ---------- helpers ----------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -264,10 +273,13 @@
     if (ss.started) ss.acc = elapsed(ss);
     startClock(sid);
     ss.running = false; ss.start = null;
-    var exs = work(sid);
+    var exs = work(sid), nowIso = new Date().toISOString();
     var doneEx = exs.filter(function (e) { return e.sets.some(function (x) { return x.done; }); });
+    // Each exercise keeps the time it was first logged, so a run logged on Wednesday
+    // stays on Wednesday when Sunday's run is logged into the same session later.
     function row(e, sets, assumed) {
-      return { name: e.alt || e.name, hkey: hkeyOf(e), planned: e.alt ? e.name : null, variant: effVariant(e), unit: e.unit, target: e.target, assumed: assumed || undefined,
+      if (!e.loggedAt) e.loggedAt = nowIso;
+      return { name: e.alt || e.name, hkey: hkeyOf(e), planned: e.alt ? e.name : null, variant: effVariant(e), unit: e.unit, target: e.target, assumed: assumed || undefined, at: e.loggedAt,
         sets: sets.map(function (x) { return { kg: e.unit === 'kg' ? num(x.kg) : 0, reps: num(x.reps) || 0 }; }) };
     }
     // Blank means done as planned: an exercise left unticked in a lift session is logged as
@@ -352,62 +364,122 @@
   function cur() { var s = getSession(S.sid); return s; }
 
   // ================= RENDER: WEEK =================
-  function shownSessions() { return allSessions().filter(function (s) { return s.kind !== 'free' || (s.saved && s.days.length); }); }
+  function shownSessions() { return allSessions().filter(function (s) { return s.kind !== 'free' || (s.saved && (s.days.length || s.pinned)); }); }
   function letterOf(s) { return s.kind === 'run' ? 'R' : s.kind === 'free' ? s.name.charAt(0).toUpperCase() : String(s.id).slice(0, 2); }
-  function dayDone(s, day) {
-    if (s.kind === 'run') { var w = D.work[s.id]; var i = s.days.indexOf(day); if (w && w.length === s.days.length) return !!(w[i] && w[i].done && w[i].logged); }
-    return sess(s.id).done;
+  function logLetter(L) { var s = getSession(L.sid); return s ? letterOf(s) : L.kind === 'run' ? 'R' : L.kind === 'free' ? String(L.name || '?').charAt(0).toUpperCase() : String(L.sid).slice(0, 2); }
+  // Week browsing: wk = 0 is this week, -1 last week, and so on.
+  function dayDate(wk, di) { var x = new Date(); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7 + wk * 7 + di); return x; }
+  function weekRange(wk) {
+    var a = dayDate(wk, 0), b = dayDate(wk, 6);
+    return a.getMonth() === b.getMonth() ? a.getDate() + '–' + b.getDate() + ' ' + MONS[b.getMonth()] : a.getDate() + ' ' + MONS[a.getMonth()] + ' – ' + b.getDate() + ' ' + MONS[b.getMonth()];
+  }
+  function fmtBest(e) {
+    var b = e.sets[0];
+    e.sets.forEach(function (x) { if ((e.unit === 'kg' ? x.kg : x.reps) > (e.unit === 'kg' ? b.kg : b.reps)) b = x; });
+    var v = e.unit === 'kg' ? (b.kg == null ? '?' : b.kg) + ' kg × ' + b.reps : e.unit === 's' ? b.reps + ' s' : e.unit === 'km' ? b.reps + ' km' : b.reps + ' reps';
+    return e.sets.length + (e.sets.length === 1 ? ' set · ' : ' sets · ') + v;
+  }
+  // What was logged on each day of a week, from the log itself: [{ letter, kind, title, items }] per day.
+  function weekLog(wk) {
+    var key = mondayKey(dayDate(wk, 0)), days = DAYS.map(function () { return null; });
+    D.log.forEach(function (L) {
+      var groups = {};
+      (L.ex.length ? L.ex : [{ at: L.date, none: true }]).forEach(function (e) {
+        var t = new Date(e.at || L.date); if (mondayKey(t) !== key) return;
+        var di = (t.getDay() + 6) % 7;
+        (groups[di] = groups[di] || []).push(e);
+      });
+      Object.keys(groups).forEach(function (di) {
+        var d = days[di] || (days[di] = { letter: logLetter(L), kind: L.kind, sids: [], titles: [], items: [] });
+        d.sids.push(L.sid);
+        var title = L.kind === 'run' ? 'Run' : L.name + (L.focus && L.kind !== 'free' && L.focus !== L.name ? ' · ' + L.focus : '');
+        if (d.titles.indexOf(title) < 0) d.titles.push(title);
+        groups[di].forEach(function (e) { d.items.push(e.none ? { name: 'Logged', val: '' } : { name: e.name.replace(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) — /, ''), val: fmtBest(e) }); });
+      });
+    });
+    return days;
+  }
+  function planLetter(day) {
+    var ms = shownSessions().filter(function (x) { return x.days.indexOf(day) >= 0; }), s = ms[ms.length - 1];
+    return s ? letterOf(s) : '';
   }
   function renderWeek() {
-    var shown = shownSessions(), today = todayName();
-    var days = DAYS.map(function (day) {
-      var ms = shown.filter(function (x) { return x.days.indexOf(day) >= 0; }), s = ms[ms.length - 1];
-      var style = '', label = '·';
-      if (!s) style = 'background:#1c1c1e;color:#6e6e73;';
-      else {
-        label = letterOf(s);
-        if (dayDone(s, day)) style = 'background:#f585b6;color:#111;';
-        else if (day === today) style = 'background:#000;border:3px solid #f6f68c;color:#f6f68c;';
-        else if (s.kind === 'run') style = 'background:#1aa3f5;color:#000;';
-        else style = 'background:#f6f68c;color:#111;';
-      }
-      return '<div class="day"><span class="day-name' + (day === today ? ' today' : '') + '">' + day + '</span><span class="circ" style="' + style + '">' + esc(label) + '</span></div>';
+    var shown = shownSessions(), today = todayName(), wk = S.wk || 0, logs = weekLog(wk);
+    var days = DAYS.map(function (day, di) {
+      var L = logs[di], isToday = wk === 0 && day === today, plan = planLetter(day);
+      var c = L ? (L.kind === 'run' ? COL.blue : COL.yellow) : null;
+      var ring = isToday ? COL.text : L ? c : '#3a3a3e', letter = L ? (isToday ? COL.text : c) : ring;
+      var style = 'border:' + (L || isToday ? '2.5px' : '2px') + ' solid ' + ring + ';color:' + letter + ';';
+      var label = L ? (isToday ? I.tick : esc(L.letter)) : esc(plan);
+      var aria = FULLDAY[day] + ' ' + dayDate(wk, di).getDate() + (L ? ', ' + L.titles.join(' and ') + ' done' : plan ? ', planned' : '');
+      return '<div class="day"><span class="day-name' + (isToday ? ' today' : '') + '">' + day + '</span>' +
+        (L ? '<button class="circ logged" data-act="openDay" data-a="' + di + '" style="' + style + '" aria-label="' + esc(aria) + '">' + label + '</button>'
+          : '<span class="circ" style="' + style + '" role="img" aria-label="' + esc(aria) + '">' + label + '</span>') + '</div>';
     }).join('');
 
-    var doneCount = shown.filter(function (s) { return sess(s.id).done; }).length;
     var lifts = shown.filter(function (s) { return s.kind !== 'run'; });
     var runs = shown.filter(function (s) { return s.kind === 'run'; }).reduce(function (a, s) { return a + Math.max(s.days.length, 1); }, 0);
-    var avg = lifts.length ? Math.round(lifts.reduce(function (a, s) { return a + s.min; }, 0) / lifts.length / 5) * 5 : 0;
-    var sub = doneCount ? doneCount + ' of ' + shown.length + ' sessions done this week'
-      : PROGRAM.weekSummary || (lifts.length + ' lift' + (lifts.length === 1 ? '' : 's') + (runs ? ' + ' + runs + ' easy run' + (runs === 1 ? '' : 's') : '') + (avg ? ' · ~' + avg + ' min each' : ''));
+    var sub;
+    if (wk === 0) {
+      var doneCount = shown.filter(function (s) { return sess(s.id).done; }).length;
+      sub = weekRange(0) + ' · ' + (doneCount ? doneCount + ' of ' + shown.length + ' sessions done'
+        : PROGRAM.weekSummary || (lifts.length + ' lift' + (lifts.length === 1 ? '' : 's') + (runs ? ' + ' + runs + ' easy run' + (runs === 1 ? '' : 's') : '')));
+    } else {
+      var planned = DAYS.filter(function (d) { return planLetter(d); }).length, nLog = logs.filter(function (x) { return x; }).length;
+      sub = nLog + ' of ' + Math.max(planned, nLog) + ' sessions done';
+    }
+    var range = weekRange(wk), title = wk === 0 ? 'This week' : range;
+    var tsize = wk === 0 ? 40 : range.length <= 10 ? 30 : 22;
 
     var tiles = shown.map(function (s) {
-      var ss = sess(s.id), today2 = s.days.indexOf(today) >= 0;
-      var badge = ss.done ? 'background:#f585b6;color:#111;' : s.kind === 'run' ? 'background:#1aa3f5;color:#000;' : today2 ? 'border:2.5px solid #f6f68c;color:#f6f68c;' : 'background:#f6f68c;color:#111;';
-      var meta = esc((s.days.length ? s.days.join(' + ') + ' · ' : '') + '~' + s.min + ' min'), color = COL.muted;
-      var w = D.work[s.id], nLogged = w ? w.filter(function (e) { return e.logged; }).length : 0;
-      if (ss.done) { meta = 'Done ✓ · ' + fmt(elapsed(ss)); color = COL.pink; }
-      else if (ss.started && ss.running) { meta = 'In progress · <span data-bind="clock" data-sid="' + esc(s.id) + '">' + fmt(elapsed(ss)) + '</span>'; color = COL.yellow; }
-      else if (s.kind === 'run' && nLogged) { meta = nLogged + ' of ' + w.length + ' runs done'; color = COL.pink; }
-      else if (ss.started) { meta = 'Paused · ' + fmt(elapsed(ss)); color = COL.yellow; }
-      return '<button class="tile" data-act="openSession" data-a="' + esc(s.id) + '"><span class="tile-badge" style="' + badge + '">' + esc(letterOf(s)) + '</span>' +
+      var ss = sess(s.id), L = letterOf(s), col = s.kind === 'run' ? COL.blue : COL.yellow, ink = s.kind === 'run' ? '#000' : COL.ink;
+      var badge = 'background:' + col + ';color:' + ink + ';', act = 'openSession', arg = s.id;
+      var meta = s.days.length === 1 ? FULLDAY[s.days[0]] || s.days[0] : s.days.length ? s.days.join(' + ') : 'Pinned', color = COL.muted;
+      if (wk < 0) {
+        var pd = -1; logs.forEach(function (x, di) { if (x && pd < 0 && x.sids.indexOf(s.id) >= 0) pd = di; });
+        if (pd >= 0) { meta = 'Done ✓ · ' + DAYS[pd] + ' ' + dayDate(wk, pd).getDate(); color = COL.pink; act = 'openDay'; arg = pd; }
+        else { meta = 'Skipped'; color = COL.dim; badge = 'border:2px solid #3a3a3e;color:#6e6e73;'; act = ''; }
+      } else {
+        var w = D.work[s.id], nLogged = w ? w.filter(function (e) { return e.logged; }).length : 0;
+        if (ss.done) { badge = 'background:#f585b6;color:#111;'; meta = 'Done ✓ · ' + fmt(elapsed(ss)); color = COL.pink; }
+        else if (ss.started && ss.running) { meta = 'In progress · <span data-bind="clock" data-sid="' + esc(s.id) + '">' + fmt(elapsed(ss)) + '</span>'; color = COL.yellow; }
+        else if (s.kind === 'run' && nLogged) { meta = nLogged + ' of ' + w.length + ' runs done'; color = COL.pink; }
+        else if (ss.started) { meta = 'Paused · ' + fmt(elapsed(ss)); color = COL.yellow; }
+        else meta = esc(meta);
+      }
+      return '<button class="tile"' + (act ? ' data-act="' + act + '" data-a="' + esc(arg) + '"' : ' aria-disabled="true"') + '><span class="tile-badge" style="' + badge + '">' + esc(L) + '</span>' +
         '<span class="stack g2"><span class="tile-name">' + esc(s.kind === 'run' || s.kind === 'free' ? s.name : (s.focus || s.name)) + '</span><span class="tile-meta" style="color:' + color + '">' + meta + '</span></span></button>';
     }).join('');
 
-    var empty = !shown.length ? '<div class="empty-box" style="grid-column:1/-1">No program loaded yet. Ask Claude for your program, then paste it under “Update program” below.</div>' : '';
+    var empty = !shown.length ? '<div class="empty-box" style="grid-column:1/-1">No program loaded yet. Ask Claude for your program, then paste it under ••• › Update program.</div>' : '';
 
     return '<div class="screen"><div class="scroll week">' +
-      '<div class="stack g6"><h1 class="h-xl">This week</h1><span style="font-size:15px">' + esc(sub) + '</span></div>' +
-      '<div class="days">' + days + '</div>' +
-      '<div class="legend"><span><i style="background:#f6f68c"></i>Lift</span><span><i style="background:#1aa3f5"></i>Run</span><span><i style="background:#f585b6"></i>Done</span></div>' +
+      '<div class="week-head" data-wswipe="1"><div class="stack g6"><div class="week-title"><h1 class="h-week" style="font-size:' + tsize + 'px">' + esc(title) + '</h1>' +
+        '<div class="row g8" style="flex:none">' + (wk < 0 ? '<button class="btn-today" data-act="goThisWeek">Today</button>' : '') +
+        '<button class="btn-icon" data-act="goPast" aria-label="Past workouts">' + I.history + '</button>' +
+        '<button class="btn-icon" data-act="openWeekMenu" aria-label="More options">' + I.dots + '</button></div></div>' +
+        '<span style="font-size:15px">' + esc(sub) + '</span></div>' +
+        '<div class="days">' + days + '</div></div>' +
       '<div class="tiles">' + empty + tiles +
-        '<div class="tile-actions"><button class="btn-custom" data-act="justWorkout">' + I.plus('currentColor', 16, 2.6) + '<span>Custom</span></button>' +
-        '<button class="btn-past" data-act="goPast">Past workouts</button></div></div>' +
-      '<div class="stack g10"><span class="eyebrow">Your log</span>' +
-        '<button class="btn-copy' + (S.copied ? ' copied' : '') + '" data-act="copyLog">' + (S.copied ? 'Copied ✓' : 'Copy log for Claude') + '</button>' +
-        '<span class="small muted" style="padding:0 4px">Paste it in chat for a progression check. Saved on this phone only.</span>' +
-        '<button class="btn-link" data-act="openImport">Update program</button></div>' +
-      '</div>' + renderImportSheet() + renderToast() + '</div>';
+        '<button class="tile-add" data-act="justWorkout" aria-label="Start a custom workout">' + I.add + '</button></div>' +
+      '</div>' + renderDaySheet(wk, logs) + renderWeekMenu() + renderImportSheet() + renderToast() + '</div>';
+  }
+  function renderDaySheet(wk, logs) {
+    var L = S.wday != null ? logs[S.wday] : null; if (!L) return '';
+    var dd = dayDate(wk, S.wday);
+    return '<div class="sheet-back"><button class="scrim" data-act="closeDay" aria-label="Close"></button><div class="sheet" style="max-height:640px">' +
+      '<span class="grabber"></span><div class="stack g4"><span class="eyebrow tight">' + DAYS[S.wday] + ' ' + dd.getDate() + ' ' + MONS[dd.getMonth()] + '</span>' +
+      '<span class="row g10"><span class="day-dot" style="border-color:' + (L.kind === 'run' ? COL.blue : COL.yellow) + '"></span><span class="h-sm">' + esc(L.titles.join(' + ')) + '</span></span></div>' +
+      '<div class="day-list">' + L.items.map(function (it) { return '<div><b>' + esc(it.name) + '</b><span>' + esc(it.val) + '</span></div>'; }).join('') + '</div>' +
+      '<button class="btn-primary sh" data-act="closeDay">Done</button></div></div>';
+  }
+  function renderWeekMenu() {
+    if (!S.weekMenu) return '';
+    return '<div class="sheet-back"><button class="scrim" data-act="closeWeekMenu" aria-label="Close"></button><div class="sheet">' +
+      '<span class="grabber"></span><span class="h-sm">This week</span>' +
+      '<button class="menu-row" data-act="copyLog">' + I.copy + '<span class="flex1 stack g2"><span style="font-size:15px;font-weight:600">' + (S.copied ? 'Copied ✓' : 'Copy log for Claude') + '</span><span class="small muted">Your last 6 weeks of training, ready to paste into a chat</span></span></button>' +
+      '<button class="menu-row" data-act="openImport">' + I.program + '<span class="flex1 stack g2"><span style="font-size:15px;font-weight:600">Update program</span><span class="small muted">Paste the program Claude gives you</span></span></button>' +
+      '<button class="btn-primary sh" data-act="closeWeekMenu">Done</button></div></div>';
   }
 
   function renderImportSheet() {
@@ -432,8 +504,7 @@
     var h = '';
     h += '<div class="row between"><button class="btn-back" data-act="goWeek">' + I.back + 'This week</button>' +
       '<button class="btn-icon" data-act="openSessMenu" aria-label="Session settings">' + I.dots + '</button></div>';
-    h += '<div class="stack g6" style="margin-top:-6px"><h1 class="h-xl">' + esc(s.kind === 'free' && !s.saved ? 'Workout' : s.name) + '</h1>' +
-      (s.focus && s.kind !== 'free' ? '<span class="muted" style="font-size:14px">' + esc(s.focus) + (s.min ? ' · ~' + s.min + ' min' : '') + '</span>' : '') + '</div>';
+    h += '<div class="stack g6" style="margin-top:-6px"><h1 class="h-xl">' + esc(s.kind === 'free' && !s.saved ? 'Workout' : s.name) + '</h1></div>';
     if (ss.started) {
       var live = ss.running || ss.done;
       h += '<div class="timer"><div class="flex1 stack g2"><span class="timer-label" style="color:' + (live ? COL.pink : COL.muted) + '"><span class="dot" style="background:' + (live ? COL.pink : COL.dim) + '"></span>' +
@@ -461,12 +532,10 @@
     if (!list.length && s.kind === 'free') h += '<div class="empty-box">Add your first exercise. Weights you’ve logged before come back automatically.</div>';
     h += S.adding ? addPanel(s, list) : '<button class="btn-add" data-act="openAdd" aria-label="Add exercise">' + I.plus(COL.muted) + '</button>';
 
-    var bottom = '<div class="bottom">';
-    if (S.saving) bottom += savePanel(list);
-    else bottom += '<div class="row g8">' + (s.kind === 'free' && !s.saved ? '<button class="btn-secondary" style="height:60px;padding:0 22px;border-radius:20px;background:#1c1c1e;font-size:15px" data-act="openSave">Save</button>' : '') +
-      '<button class="btn-primary flex1" data-act="logSession">' + (s.kind === 'free' && !s.saved ? 'Log workout' : 'Log session') + '</button></div>';
-    bottom += '</div>';
-    return '<div class="screen"><div class="scroll">' + h + '</div>' + bottom + sessMenu() + renderToast() + '</div>';
+    var bottom = '<div class="bottom"><div class="row g8">' + (s.kind === 'free' && !s.saved ? '<button class="btn-secondary" style="height:60px;padding:0 22px;border-radius:20px;background:#1c1c1e;font-size:15px" data-act="openSave">Save</button>' : '') +
+      '<button class="btn-primary flex1" data-act="logSession">' + (s.kind === 'free' && !s.saved ? 'Log workout' : 'Log session') + '</button></div></div>';
+    var save = S.saving ? '<div class="sheet-back"><button class="scrim" data-act="cancelSave" aria-label="Close"></button>' + savePanel(list) + '</div>' : '';
+    return '<div class="screen"><div class="scroll">' + h + '</div>' + bottom + save + sessMenu() + renderKp() + renderToast() + '</div>';
   }
   function extraGroups(list) {
     var known = GROUPS.map(function (g) { return g.key; }), out = [];
@@ -486,7 +555,7 @@
     h += '<div class="card' + (e.done ? ' done' : '') + (open ? ' open' : '') + (rev ? ' shifted' : '') + '" data-swipe="' + i + '" data-revw="' + revW + '" data-done="' + (e.done ? 1 : 0) + '" style="transform:translateX(' + (rev ? revW : 0) + 'px)">';
     h += '<div class="card-main"><button class="ex-badge ' + badgeCls + '" data-act="toggleEx" data-i="' + i + '" aria-label="' + (e.done ? 'Mark not done' : 'Log as suggested') + '">' + (e.done ? I.check(COL.ink) : (i + 1)) + '</button>';
     h += '<button class="ex-title" data-card-open="1" data-act="openEx" data-i="' + i + '"><span class="ex-name">' + esc(e.alt || e.name) + (e.alt ? I.swap : '') + '</span><span class="ex-target">' + esc(e.vars.length > 1 && effVariant(e) ? effVariant(e) + ' · ' + e.target : e.target) + '</span></button>';
-    h += '<span class="ex-sum"><b style="color:' + sumColor + '">' + (e.done && t.up ? I.pb : '') + esc(summary) + '</b><small style="color:' + (e.done && t.up ? COL.pink : COL.muted) + '">' + esc(sumLabel) + '</small></span></div>';
+    h += '<span class="ex-sum" style="color:' + sumColor + '" title="' + esc(sumLabel) + '">' + (e.done && t.up ? I.pb : '') + esc(summary) + '</span></div>';
     if (open) {
       var cols = e.unit === 'kg' ? '20px minmax(0,1fr) minmax(0,1fr)' : '20px minmax(0,1fr)';
       h += '<div class="quick-sets">' + e.sets.map(function (s, j) {
@@ -501,8 +570,10 @@
   }
   function stepper(i, j, field, val, unitTxt, label, lessL, moreL, kind) {
     var shown = val === '' || val == null ? '–' : val;
+    var ctl = field === 'kg' ? kpButton(i, j, val, label)
+      : '<select data-change="setVal" data-i="' + i + '" data-j="' + j + '" data-f="' + field + '" data-val="' + esc(val === '' || val == null ? '' : String(val)) + '" aria-label="' + esc(label) + '">' + opts(kind || 'kg') + '</select>';
     return '<div class="stepper"><button data-act="step" data-i="' + i + '" data-j="' + j + '" data-f="' + field + '" data-d="-1" aria-label="' + lessL + '">−</button>' +
-      '<label class="pick"><span>' + esc(shown) + '<small> ' + esc(unitTxt) + '</small></span><select data-change="setVal" data-i="' + i + '" data-j="' + j + '" data-f="' + field + '" data-val="' + esc(val === '' ? '' : String(val)) + '" aria-label="' + esc(label) + '">' + opts(kind || 'kg') + '</select></label>' +
+      '<label class="pick"><span>' + esc(shown) + '<small> ' + esc(unitTxt) + '</small></span>' + ctl + '</label>' +
       '<button data-act="step" data-i="' + i + '" data-j="' + j + '" data-f="' + field + '" data-d="1" aria-label="' + moreL + '">+</button></div>';
   }
   function addPanel(s, list) {
@@ -525,7 +596,7 @@
   function savePanel(list) {
     var sug = suggestName(list);
     var name = S.svName != null ? S.svName : sug;
-    return '<div class="panel" style="gap:12px"><span class="h-sm">Save session</span>' +
+    return '<div class="sheet"><span class="grabber"></span><span class="h-sm">Save session</span>' +
       '<label class="stack g6"><span class="eyebrow tight">Name</span><input id="svName" type="text" class="field" data-input="svName" value="' + esc(name) + '">' +
       '<span class="muted" style="font-size:12px">' + (list.length ? 'Suggested from your exercises' : 'Add exercises and we’ll suggest a name') + '</span></label>' +
       '<div class="stack g6"><span class="eyebrow tight">Day in your week (optional)</span><div class="daypick">' + [''].concat(DAYS).map(function (dn) {
@@ -543,7 +614,7 @@
   }
   function sessMenu() {
     if (!S.sessMenuOpen) return '';
-    var st = D.settings, on = st.restOn;
+    var st = D.settings, on = st.restOn, s = cur(), list = s ? work(s.id) : [];
     return '<div class="sheet-back"><button class="scrim" data-act="closeSessMenu" aria-label="Close"></button><div class="sheet">' +
       '<span class="grabber"></span><span class="h-sm">Session settings</span>' +
       '<button class="opt" role="switch" aria-checked="' + on + '" data-act="toggleRest" style="border:none"><span class="flex1 stack g2"><span style="font-size:15px;font-weight:600">Rest timer</span><span class="small muted">Starts after each set you tick off</span></span><span class="switch' + (on ? ' on' : '') + '"><i></i></span></button>' +
@@ -551,88 +622,173 @@
         return '<div class="rest-row"><span class="flex1 stack g2"><span style="font-size:14px;font-weight:600">' + r[1] + '</span><span class="muted" style="font-size:12px">' + r[2] + '</span></span>' +
           '<button data-act="restStep" data-a="' + r[0] + '" data-d="-15" aria-label="15 seconds less">−</button><b>' + fmtRest(st[r[0]]) + '</b><button data-act="restStep" data-a="' + r[0] + '" data-d="15" aria-label="15 seconds more">+</button></div>';
       }).join('') + '</div>' : '') +
-      '<button class="btn-primary sheet" data-act="closeSessMenu">Done</button></div></div>';
+      (s && s.kind === 'free' ? '<button class="opt" role="switch" aria-checked="' + !!s.pinned + '" data-act="togglePin" data-a="' + esc(s.id) + '" style="border:none"><span class="flex1 stack g2"><span style="font-size:15px;font-weight:600">Pin to This week</span><span class="small muted">' +
+        esc(s.saved ? 'Shows it as a tile on This week' : list.length ? 'Saves it as “' + suggestName(list) + '” and shows it on This week' : 'Add exercises first, then pin it') + '</span></span><span class="switch' + (s.pinned ? ' on' : '') + '"><i></i></span></button>' : '') +
+      '<button class="btn-primary sh" data-act="closeSessMenu">Done</button></div></div>';
+  }
+  // Weight wheel: whole kilos + .0/.5, like an alarm-clock picker.
+  var KP_H = 44;
+  function renderKp() {
+    var k = S.kp; if (!k) return '';
+    var ints = ''; for (var z = 0; z <= 250; z++) ints += '<div data-v="' + z + '">' + z + '</div>';
+    return '<div class="sheet-back top"><button class="scrim" data-act="kpCancel" aria-label="Close"></button><div class="sheet">' +
+      '<span class="grabber"></span><div class="kp-head"><span class="stack g2" style="min-width:0"><span class="h-sm">Weight</span><span class="sub">' + esc(k.label) + '</span></span>' +
+      '<span class="kp-val" data-kp-val="1">' + kpText() + '</span></div>' +
+      '<div class="kp-box"><span class="kp-band"></span>' +
+        '<div class="kp-col int" data-kp="w"><div class="kp-pad"></div>' + ints + '<div class="kp-pad"></div></div>' +
+        '<div class="kp-col dec" data-kp="h"><div class="kp-pad"></div><div data-v="0">.0</div><div data-v="1">.5</div><div class="kp-pad"></div></div>' +
+        '<span class="kp-unit">kg</span><span class="kp-fade t"></span><span class="kp-fade b"></span></div>' +
+      '<button class="btn-primary sh" data-act="kpDone">Done</button></div></div>';
+  }
+  function kpText() { return S.kp.w + (S.kp.h ? '.5' : '') + ' kg'; }
+  function kpSync() {
+    if (!S.kp) return;
+    var a = app.querySelector('[data-kp="w"]'), b = app.querySelector('[data-kp="h"]');
+    if (a) a.scrollTop = S.kp.w * KP_H; if (b) b.scrollTop = S.kp.h * KP_H;
   }
 
   // ================= RENDER: EXERCISE =================
+  // Supersets are free weights only: never offer a machine or cable swap there.
+  function okInSuperset(n) {
+    if (/machine|cable|smith|pulldown|pec deck|stack|pallof|leg press|hack squat|ham(string)? curl|leg ext/i.test(n)) return false;
+    var pe = programExercise(n);
+    return !(pe && (pe.variants || []).some(function (v) { return /machine|cable/i.test(varName(v)); }));
+  }
+  function altPool(E, aq) {
+    var at = aq.trim().toLowerCase();
+    var okHere = function (n) { return E.group !== 'ss' || okInSuperset(n); };
+    var base = E.alts.filter(okHere).map(function (n, k) { return { name: n, why: k === 0 ? 'Closest match' : 'From your plan' }; });
+    return at ? base.concat(libraryPool().filter(function (n) { return E.alts.indexOf(n) < 0 && n !== E.name && okHere(n); }).map(function (n) { return { name: n, why: 'From your library' }; }))
+      .filter(function (o) { return o.name.toLowerCase().indexOf(at) >= 0; }).slice(0, 4) : base;
+  }
+  function altOptions(E, aq, act) {
+    var pool = altPool(E, aq), at = aq.trim().toLowerCase();
+    return pool.map(function (o) {
+      var b = lastBadge(o.name);
+      return '<button class="alt-opt' + (o.name === E.alt ? ' on' : '') + '" data-act="' + act + '" data-a="' + esc(o.name) + '"><span class="flex1 stack g2"><span style="font-size:15px;font-weight:600">' + esc(o.name) + '</span><span class="muted" style="font-size:12px">' + o.why + '</span></span><span style="font-size:14px;font-weight:600;color:' + (b.known ? COL.yellow : COL.muted) + '">' + esc(b.text) + '</span></button>';
+    }).join('') +
+      '<label class="search">' + I.search + '<input id="altQ" type="text" data-input="aq" value="' + esc(aq) + '" placeholder="Or type an exercise name" aria-label="Search exercises" autocomplete="off"></label>' +
+      (aq.trim() && !pool.some(function (o) { return o.name.toLowerCase() === at; }) ? '<button class="btn-addset" style="color:#f6f6f2;font-weight:600" data-act="' + act + '" data-a="' + esc(aq.trim().slice(0, 60)) + '">Use “' + esc(aq.trim()) + '”</button>' : '');
+  }
+  // The run of superset exercises around index xi (2+ in a row), else null.
+  function supersetOf(list, xi) {
+    if (!list[xi] || list[xi].group !== 'ss') return null;
+    var lo = xi, hi = xi;
+    while (lo > 0 && list[lo - 1].group === 'ss') lo--;
+    while (hi < list.length - 1 && list[hi + 1].group === 'ss') hi++;
+    if (hi === lo) return null;
+    var idx = []; for (var k = lo; k <= hi; k++) idx.push(k);
+    return idx;
+  }
+  var LET = 'ABCDEF';
+
   function renderExercise() {
     var s = cur(); if (!s) { S.screen = 'week'; return renderWeek(); }
     var list = work(s.id), sid = s.id;
     if (!list.length) { S.screen = 'session'; return renderSession(); }
     var xi = Math.min(S.exIdx || 0, list.length - 1), E = list[xi], EU = UNIT[E.unit];
-    var planned = E.vars.length ? E.vars.map(varName) : ['As planned'];
-    var tabs = planned.concat(['Alternative']);
-    var curTab = (E.alt || S.picking) ? 'Alternative' : (effVariant(E) || planned[0]);
+    var ssIdx = supersetOf(list, xi);
     var h = '<div class="row between"><button class="btn-back" data-act="backToSession">' + I.back + esc(s.kind === 'run' ? 'Runs' : s.kind === 'free' && !s.saved ? 'Workout' : s.name) + '</button>' +
       '<button class="btn-icon" data-act="openMenu" aria-label="Exercise options">' + I.dots + '</button></div>';
-    h += '<div class="stack g6"><h1 class="h-lg">' + esc(E.alt || E.name) + '</h1><span style="font-size:14px;color:' + (E.alt ? COL.pink : COL.muted) + '">' + esc(E.alt ? 'Instead of ' + E.name + ' · same sets and rest' : E.target) + '</span></div>';
-    h += '<div class="tabs" style="grid-template-columns:repeat(' + tabs.length + ',minmax(0,1fr))">' + tabs.map(function (v) {
-      return '<button class="' + (v === curTab ? 'on' : '') + '" data-act="pickTab" data-a="' + esc(v) + '">' + esc(v) + '</button>';
-    }).join('') + '</div>';
 
-    if (curTab === 'Alternative' && (!E.alt || S.picking)) {
-      var aq = S.aq || '', at = aq.trim().toLowerCase();
-      // Supersets are free weights only: never offer a machine or cable swap there.
-      var okHere = function (n) {
-        if (E.group !== 'ss') return true;
-        if (/machine|cable|smith|pulldown|pec deck|stack|pallof|leg press|hack squat|ham(string)? curl|leg ext/i.test(n)) return false;
-        var pe = programExercise(n);
-        return !(pe && (pe.variants || []).some(function (v) { return /machine|cable/i.test(varName(v)); }));
-      };
-      var base = E.alts.filter(okHere).map(function (n, k) { return { name: n, why: k === 0 ? 'Closest match' : 'From your plan' }; });
-      var pool = at ? base.concat(libraryPool().filter(function (n) { return E.alts.indexOf(n) < 0 && n !== E.name && okHere(n); }).map(function (n) { return { name: n, why: 'From your library' }; }))
-        .filter(function (o) { return o.name.toLowerCase().indexOf(at) >= 0; }).slice(0, 4) : base;
-      h += '<div class="panel p14"><span class="eyebrow tight">' + (at ? 'Matches' : 'Best alternatives') + '</span>' + pool.map(function (o) {
-        var b = lastBadge(o.name);
-        return '<button class="alt-opt' + (o.name === E.alt ? ' on' : '') + '" data-act="chooseAlt" data-a="' + esc(o.name) + '"><span class="flex1 stack g2"><span style="font-size:15px;font-weight:600">' + esc(o.name) + '</span><span class="muted" style="font-size:12px">' + o.why + '</span></span><span style="font-size:14px;font-weight:600;color:' + (b.known ? COL.yellow : COL.muted) + '">' + esc(b.text) + '</span></button>';
-      }).join('') +
-        '<label class="search">' + I.search + '<input id="altQ" type="text" data-input="aq" value="' + esc(aq) + '" placeholder="Or type an exercise name" aria-label="Search exercises" autocomplete="off"></label>' +
-        (aq.trim() && !pool.some(function (o) { return o.name.toLowerCase() === at; }) ? '<button class="btn-addset" style="color:#f6f6f2;font-weight:600" data-act="chooseAlt" data-a="' + esc(aq.trim().slice(0, 60)) + '">Use “' + esc(aq.trim()) + '”</button>' : '') +
-        '</div>';
+    if (ssIdx) h += supersetBody(list, ssIdx);
+    else {
+      var planned = E.vars.length ? E.vars.map(varName) : ['As planned'];
+      var tabs = planned.concat(['Alternative']);
+      var curTab = (E.alt || S.picking) ? 'Alternative' : (effVariant(E) || planned[0]);
+      h += '<div class="stack g6"><h1 class="h-lg">' + esc(E.alt || E.name) + '</h1><span style="font-size:14px;color:' + (E.alt ? COL.pink : COL.muted) + '">' + esc(E.alt ? 'Instead of ' + E.name + ' · same sets and rest' : E.target) + '</span></div>';
+      h += '<div class="tabs" style="grid-template-columns:repeat(' + tabs.length + ',minmax(0,1fr))">' + tabs.map(function (v) {
+        return '<button class="' + (v === curTab ? 'on' : '') + '" data-act="pickTab" data-a="' + esc(v) + '">' + esc(v) + '</button>';
+      }).join('') + '</div>';
+      if (curTab === 'Alternative' && (!E.alt || S.picking)) {
+        var aq = S.aq || '';
+        h += '<div class="panel p14"><span class="eyebrow tight">' + (aq.trim() ? 'Matches' : 'Best alternatives') + '</span>' + altOptions(E, aq, 'chooseAlt') + '</div>';
+      }
+      if (E.alt && !S.picking) h += '<div class="swapline"><span class="flex1" style="font-size:14px">Swapped to <b style="font-weight:600;color:#f6f68c">' + esc(E.alt) + '</b></span><button data-act="changeAlt">Change</button></div>';
+
+      var prev = prevOf(E, sid);
+      var vName = effVariant(E);
+      var heading = prev.sets.length ? (prev.plan ? 'From your program' : 'Last time' + (vName && E.vars.length > 1 ? ' · ' + vName : '') + (prev.date ? ' · ' + niceDate(prev.date) : '')) : (vName && E.vars.length > 1 ? 'First time on ' + vName : 'First time');
+      var line = prev.sets.length ? prev.sets.map(function (x) { return E.unit === 'kg' ? (x.kg == null ? '–' : x.kg) + ' × ' + x.reps : x.reps + ' ' + EU.rep; }).join(' · ') : 'No history yet';
+      h += '<div class="last"><span class="eyebrow tight">' + esc(heading) + '</span><span class="tabnum" style="font-size:15px;font-weight:600">' + esc(line) + '</span><span class="hint">' + I.up + esc(suggestion(E, sid, prev)) + '</span></div>';
+
+      var cols = E.unit === 'kg' ? '44px minmax(0,1fr) minmax(0,1fr) 52px' : '44px minmax(0,1fr) 52px';
+      var topStyle = /^Top set/i.test(E.target);
+      h += '<div class="stack g8"><div class="set-head" style="grid-template-columns:' + cols + '"><span>Set</span>' + (E.unit === 'kg' ? '<span>kg</span>' : '') + '<span>' + EU.rep + '</span><span></span></div>';
+      h += E.sets.map(function (x, j) {
+        var lbl = topStyle ? (j === 0 ? 'TOP' : 'B' + j) : String(j + 1);
+        var r = '<div class="set-row' + (x.done ? ' done' : '') + '" style="grid-template-columns:' + cols + '"><span class="set-label">' + lbl + '</span>';
+        if (E.unit === 'kg') r += cell(xi, j, 'kg', x.kg, 'kg', 'Weight in kg', 'kg');
+        r += cell(xi, j, 'reps', x.reps, EU.rep, EU.rep, repKind(E.unit));
+        r += '<button class="check" data-act="toggleSet" data-i="' + xi + '" data-j="' + j + '" aria-label="' + (x.done ? 'Mark set not done' : 'Mark set done') + '">' + I.check(x.done ? COL.ink : COL.dim, 20) + '</button></div>';
+        return r;
+      }).join('');
+      h += '<button class="btn-addset" data-act="exAddSet" data-i="' + xi + '">+ Add set</button></div>';
     }
-    if (E.alt && !S.picking) h += '<div class="swapline"><span class="flex1" style="font-size:14px">Swapped to <b style="font-weight:600;color:#f6f68c">' + esc(E.alt) + '</b></span><button data-act="changeAlt">Change</button></div>';
-
-    var prev = prevOf(E, sid), lt = topOf(prev.sets, E.unit);
-    var vName = effVariant(E);
-    var heading = prev.sets.length ? (prev.plan ? 'From your program' : 'Last time' + (vName && E.vars.length > 1 ? ' · ' + vName : '') + (prev.date ? ' · ' + niceDate(prev.date) : '')) : (vName && E.vars.length > 1 ? 'First time on ' + vName : 'First time');
-    var line = prev.sets.length ? prev.sets.map(function (x) { return E.unit === 'kg' ? (x.kg == null ? '–' : x.kg) + ' × ' + x.reps : x.reps + ' ' + EU.rep; }).join(' · ') : 'No history yet';
-    var hint = suggestion(E, sid, prev);
-    h += '<div class="last"><span class="eyebrow tight">' + esc(heading) + '</span><span class="tabnum" style="font-size:15px;font-weight:600">' + esc(line) + '</span><span class="hint">' + I.up + esc(hint) + '</span></div>';
-
-    var cols = E.unit === 'kg' ? '44px minmax(0,1fr) minmax(0,1fr) 52px' : '44px minmax(0,1fr) 52px';
-    var topStyle = /^Top set/i.test(E.target);
-    h += '<div class="stack g8"><div class="set-head" style="grid-template-columns:' + cols + '"><span>Set</span>' + (E.unit === 'kg' ? '<span>kg</span>' : '') + '<span>' + EU.rep + '</span><span></span></div>';
-    h += E.sets.map(function (x, j) {
-      var lbl = topStyle ? (j === 0 ? 'TOP' : 'B' + j) : String(j + 1);
-      var r = '<div class="set-row' + (x.done ? ' done' : '') + '" style="grid-template-columns:' + cols + '"><span class="set-label">' + lbl + '</span>';
-      if (E.unit === 'kg') r += cell(xi, j, 'kg', x.kg, 'kg', 'Weight in kg', 'kg');
-      r += cell(xi, j, 'reps', x.reps, EU.rep, EU.rep, repKind(E.unit));
-      r += '<button class="check" data-act="toggleSet" data-i="' + xi + '" data-j="' + j + '" aria-label="' + (x.done ? 'Mark set not done' : 'Mark set done') + '">' + I.check(x.done ? COL.ink : COL.dim, 20) + '</button></div>';
-      return r;
-    }).join('');
-    h += '<button class="btn-addset" data-act="exAddSet" data-i="' + xi + '">+ Add set</button></div>';
 
     var restLeft = S.restEnd ? Math.max(0, Math.ceil((S.restEnd - Date.now()) / 1000)) : 0;
+    var lastOfThis = ssIdx ? ssIdx[ssIdx.length - 1] : xi, isLast = lastOfThis >= list.length - 1;
     var bottom = '<div class="bottom">';
-    if (restLeft > 0) bottom += '<div class="rest"><div class="stack flex1"><span class="rest-label">Rest</span><span class="big-num" data-bind="rest">' + fmtRest(restLeft) + '</span></div>' +
+    if (restLeft > 0) bottom += '<div class="rest"><div class="stack flex1"><span class="rest-label">' + (ssIdx && S.restRound ? 'Rest · after round ' + S.restRound : 'Rest') + '</span><span class="big-num" data-bind="rest">' + fmtRest(restLeft) + '</span></div>' +
       '<button class="round" data-act="restAdj" data-d="-15" aria-label="15 seconds less">−15</button><button class="round" data-act="restAdj" data-d="15" aria-label="15 seconds more">+15</button><button class="skip" data-act="restSkip">Skip</button></div>';
-    bottom += '<button class="btn-primary" data-act="logNext">' + (xi >= list.length - 1 ? 'Log & back to session' : 'Log & next exercise') + '</button></div>';
+    bottom += '<button class="btn-primary" data-act="logNext">' + (ssIdx ? (isLast ? 'Log superset & finish' : 'Log superset & next') : isLast ? 'Log & back to session' : 'Log & next exercise') + '</button></div>';
 
     var menu = '';
     if (S.menuOpen) {
       menu = '<div class="sheet-back"><button class="scrim" data-act="closeMenu" aria-label="Close"></button><div class="sheet"><span class="grabber"></span><span class="h-sm">Exercise type</span><div class="stack g8">' +
         [['kg', 'Weights × reps', 'Log kg and reps per set'], ['bw', 'Bodyweight × reps', 'Reps only, no weight'], ['s', 'Timed hold', 'Seconds per set, e.g. planks'], ['km', 'Distance', 'Kilometres, e.g. runs']].map(function (t) {
           return '<button class="opt' + (E.unit === t[0] ? ' on' : '') + '" data-act="setType" data-a="' + t[0] + '"><span class="flex1 stack g2"><span style="font-size:15px;font-weight:600">' + t[1] + '</span><span class="small muted">' + t[2] + '</span></span><span class="radio"></span></button>';
-        }).join('') + '</div><button class="btn-primary sheet" data-act="closeMenu">Done</button></div></div>';
+        }).join('') + '</div><button class="btn-primary sh" data-act="closeMenu">Done</button></div></div>';
     }
-    return '<div class="screen"><div class="scroll ex">' + h + '</div>' + bottom + menu + renderToast() + '</div>';
+    return '<div class="screen"><div class="scroll ex">' + h + '</div>' + bottom + menu + ssAltSheet(list, ssIdx) + renderKp() + renderToast() + '</div>';
   }
-  function cell(i, j, field, val, placeholder, label, kind) {
+  // Superset as rounds: A1, B1, rest, A2, B2, rest…
+  function supersetBody(list, ssIdx) {
+    var SX = ssIdx.map(function (k) { return list[k]; });
+    var nR = Math.max.apply(null, SX.map(function (x) { return x.sets.length; }));
+    var h = '<div class="ss-names"><span class="ss-sub">Superset · ' + nR + ' round' + (nR === 1 ? '' : 's') + '</span>' + SX.map(function (x, k) {
+      return '<div class="ss-name"><span class="ss-badge">' + LET[k] + '</span><span class="flex1 stack g3"><span class="ss-title">' + esc(x.alt || x.name) + '</span>' +
+        (x.alt ? '<span style="font-size:12.5px;color:#f585b6">Instead of ' + esc(x.name) + '</span>' : '<span class="small muted">' + esc(x.target) + '</span>') + '</span>' +
+        '<button class="btn-icon" data-act="openSsAlt" data-i="' + ssIdx[k] + '" aria-label="Choose an alternative for ' + esc(x.alt || x.name) + '">' + I.swap24 + '</button></div>';
+    }).join('') + '</div>';
+    var active = -1;
+    for (var r = 0; r < nR && active < 0; r++) { if (!SX.every(function (x) { return !x.sets[r] || x.sets[r].done; })) active = r; }
+    for (var r2 = 0; r2 < nR; r2++) {
+      h += '<div class="ss-round' + (r2 === active ? ' on' : '') + '"><span class="round-label">Round ' + (r2 + 1) + '</span>';
+      SX.forEach(function (x, k) {
+        var sv = x.sets[r2]; if (!sv) return;
+        var gi = ssIdx[k], U = UNIT[x.unit];
+        var cols = '40px ' + (x.unit === 'kg' ? 'minmax(0,1fr) ' : '') + 'minmax(0,1fr) 52px';
+        h += '<div class="set-row' + (sv.done ? ' done' : '') + '" style="grid-template-columns:' + cols + '"><span style="display:grid;place-items:center"><span class="ss-badge sm">' + LET[k] + '</span></span>';
+        if (x.unit === 'kg') h += cell(gi, r2, 'kg', sv.kg, 'kg', 'Weight in kg', 'kg', 'kg');
+        h += cell(gi, r2, 'reps', sv.reps, U.rep, U.rep, repKind(x.unit), U.rep);
+        h += '<button class="check" data-act="toggleSet" data-i="' + gi + '" data-j="' + r2 + '" data-ss="' + (k === SX.length - 1 ? r2 + 1 : '') + '" aria-label="' + (sv.done ? 'Undo ' : 'Done: ') + LET[k] + (r2 + 1) + '">' + I.check(sv.done ? COL.ink : COL.dim, 20) + '</button></div>';
+      });
+      h += '</div>';
+    }
+    return h + '<button class="btn-round" data-act="ssAddRound" aria-label="Add round">+</button>';
+  }
+  function ssAltSheet(list, ssIdx) {
+    if (S.ssAlt == null || !ssIdx || ssIdx.indexOf(S.ssAlt) < 0) return '';
+    var AX = list[S.ssAlt], aq = S.aq || '';
+    return '<div class="sheet-back"><button class="scrim" data-act="closeSsAlt" aria-label="Close"></button><div class="sheet"><span class="grabber"></span>' +
+      '<span class="stack g2"><span class="h-sm">Alternative for ' + LET[ssIdx.indexOf(S.ssAlt)] + '</span><span class="small muted">' + esc(AX.alt ? 'Now doing ' + AX.alt + ' instead of ' + AX.name : 'Instead of ' + AX.name + ' · same sets and rest') + '</span></span>' +
+      altOptions(AX, aq, 'chooseSsAlt') +
+      (AX.alt ? '<button class="btn-addset" style="color:#f6f6f2;font-weight:600" data-act="chooseSsAlt" data-a="">Back to ' + esc(AX.name) + '</button>' : '') +
+      '</div></div>';
+  }
+  function cell(i, j, field, val, placeholder, label, kind, unitTxt) {
     var empty = val === '' || val == null;
-    return '<label class="cell"><span class="' + (empty ? 'empty' : '') + '">' + esc(empty ? placeholder : val) + '</span><select data-change="setVal" data-i="' + i + '" data-j="' + j + '" data-f="' + field + '" data-val="' + esc(empty ? '' : String(val)) + '" aria-label="' + esc(label) + '">' + opts(kind) + '</select></label>';
+    var shown = '<span class="' + (empty ? 'empty' : '') + '">' + esc(empty ? placeholder : val) + (unitTxt && !empty ? '<span class="unit-s">' + esc(unitTxt) + '</span>' : '') + '</span>';
+    if (field === 'kg') return '<label class="cell">' + shown + kpButton(i, j, val, label) + '</label>';
+    return '<label class="cell">' + shown + '<select data-change="setVal" data-i="' + i + '" data-j="' + j + '" data-f="' + field + '" data-val="' + esc(empty ? '' : String(val)) + '" aria-label="' + esc(label) + '">' + opts(kind) + '</select></label>';
+  }
+  function kpButton(i, j, val, label) {
+    return '<button type="button" data-act="openKp" data-i="' + i + '" data-j="' + j + '" aria-label="' + esc(label) + (val === '' || val == null ? '' : ', ' + val + ' kg') + '"></button>';
   }
 
   // ================= RENDER: PAST =================
+  var PIN_W = 96;
   function renderPast() {
     var past = D.free.filter(function (s) { return s.saved || s.logged; });
     var h = '<div class="row"><button class="btn-back" data-act="goWeek">' + I.back + 'This week</button></div>' +
@@ -641,19 +797,15 @@
     h += '<div class="stack g8">' + past.map(function (s) {
       var bits = [s.ex.length + ' exercise' + (s.ex.length === 1 ? '' : 's')];
       if (s.days.length) bits.push('every ' + s.days[0]);
-      bits.push(s.saved ? 'saved' : 'logged, not saved');
-      return '<button class="past-item" data-act="openPast" data-a="' + esc(s.id) + '"><span class="past-initial">' + esc(s.name.charAt(0).toUpperCase()) + '</span>' +
+      bits.push(s.pinned ? 'pinned' : s.saved ? 'saved' : 'logged, not saved');
+      var rev = S.pastRev === s.id;
+      return '<div class="past-wrap"><button class="pin-btn" data-act="togglePin" data-a="' + esc(s.id) + '"' + (rev ? '' : ' tabindex="-1"') + '>' + I.pin + (s.pinned ? 'Unpin' : 'Pin') + '</button>' +
+        '<div class="past-item" role="button" tabindex="0" data-pswipe="' + esc(s.id) + '" data-act="openPast" data-a="' + esc(s.id) + '" style="transform:translateX(' + (rev ? -PIN_W : 0) + 'px)">' +
+        '<span class="past-initial' + (s.pinned ? ' pinned' : '') + '">' + esc(s.name.charAt(0).toUpperCase()) + '</span>' +
         '<span class="flex1 stack g3"><span style="font-size:15px;font-weight:600;line-height:1.25">' + esc(s.name) + '</span><span class="small muted">' + esc(bits.join(' · ')) + '</span></span>' +
-        '<span style="flex:none;font-size:14px;font-weight:600;color:#f6f68c">Start</span></button>';
+        '<span style="flex:none;font-size:14px;font-weight:600;color:#f6f68c">Start</span></div></div>';
     }).join('') + '</div>';
-
-    var recent = D.log.slice(-12).reverse();
-    if (recent.length) {
-      h += '<div class="stack g10"><span class="eyebrow">Recent log</span>' + recent.map(function (L) {
-        return '<div class="log-entry"><span style="font-size:15px;font-weight:600">' + esc(L.name) + '</span><span class="small muted">' + esc(niceDate(L.date) + (L.ms ? ' · ' + Math.round(L.ms / 60000) + ' min' : '') + ' · ' + L.ex.length + ' exercises') + '</span><ul>' +
-          L.ex.map(function (e) { return '<li><b>' + esc(e.name) + '</b> <span class="muted">' + esc(e.sets.map(function (x) { return e.unit === 'kg' ? (x.kg == null ? '–' : x.kg) + '×' + x.reps : x.reps + (e.unit === 's' ? 's' : e.unit === 'km' ? ' km' : ''); }).join(' · ')) + '</span></li>'; }).join('') + '</ul></div>';
-      }).join('') + '</div>';
-    }
+    if (past.length) h += '<span style="font-size:12.5px;color:#6e6e73;text-align:center">Swipe a workout left to pin it to This week</span>';
     return '<div class="screen"><div class="scroll">' + h + '</div>' + renderToast() + '</div>';
   }
 
@@ -671,6 +823,7 @@
     if (sc2) sc2.scrollTop = (S.top || prevScreen !== S.screen) ? 0 : top;
     S.top = false;
     if (fid) { var el = document.getElementById(fid); if (el) { try { el.focus({ preventScroll: true }); if (selS != null) el.setSelectionRange(selS, selE); } catch (e) { /* ignore */ } } }
+    kpSync();
   }
   function commit() { save(); render(); }
   var toastT = null;
@@ -702,9 +855,24 @@
     goWeek: function () {
       var s = cur();
       if (s && s.kind === 'free' && !s.saved && !s.logged && !work(s.id).length) { D.free = D.free.filter(function (x) { return x.id !== s.id; }); delete D.work[s.id]; delete D.sess[s.id]; save(); }
-      go('week', { revealed: null, adding: false, saving: false, sessMenuOpen: false });
+      go('week', { revealed: null, adding: false, saving: false, sessMenuOpen: false, kp: null });
     },
-    goPast: function () { go('past'); },
+    goPast: function () { go('past', { pastRev: null, weekMenu: false, wday: null }); },
+    goThisWeek: function () { S.wk = 0; S.wday = null; render(); },
+    openDay: function (el) { S.wday = +el.dataset.a; render(); },
+    closeDay: function () { S.wday = null; render(); },
+    openWeekMenu: function () { S.weekMenu = true; render(); },
+    closeWeekMenu: function () { S.weekMenu = false; render(); },
+    togglePin: function (el) {
+      var s = getSession(el.dataset.a); if (!s || s.kind !== 'free') return;
+      var list = s.saved ? [] : D.work[s.id] || [];
+      if (!s.saved) {
+        if (!list.length && !s.ex.length) return toast('Add exercises first, then pin it');
+        s.saved = true; s.name = s.focus = suggestName(list.length ? list : s.ex); s.min = Math.max(20, (list.length || s.ex.length) * 8);
+        if (list.length) s.ex = templateFrom(list);
+      }
+      s.pinned = !s.pinned; S.pastRev = null; commit();
+    },
     openSession: function (el) { go('session', { sid: el.dataset.a, adding: false, saving: false, revealed: null, warmOpen: false }); },
     justWorkout: function () {
       var id = 'W' + Date.now().toString(36);
@@ -713,15 +881,16 @@
       go('session', { sid: id, adding: true, saving: false, q: '' });
     },
     openPast: function (el) {
+      if (S.pastRev) { S.pastRev = null; return render(); }
       var s = getSession(el.dataset.a); if (!s) return;
       if (sess(s.id).done || !D.work[s.id]) { delete D.work[s.id]; D.sess[s.id] = null; delete D.sess[s.id]; }
       save(); go('session', { sid: s.id, adding: false, saving: false });
     },
     copyLog: function () {
-      copyText(buildLogText()).then(function () { S.copied = true; render(); setTimeout(function () { S.copied = false; render(); }, 1400); },
+      copyText(buildLogText()).then(function () { S.copied = true; render(); setTimeout(function () { S.copied = false; S.weekMenu = false; render(); }, 1200); },
         function () { toast("Copy failed — try again"); });
     },
-    openImport: function () { S.importOpen = true; S.importErr = null; render(); var t = document.getElementById('importText'); if (t) t.focus(); },
+    openImport: function () { S.weekMenu = false; S.importOpen = true; S.importErr = null; render(); var t = document.getElementById('importText'); if (t) t.focus(); },
     closeImport: function () { S.importOpen = false; render(); },
     doImport: function () {
       var txt = (S.importText || '').trim(), p;
@@ -772,7 +941,7 @@
     },
 
     // exercise
-    backToSession: function () { go('session', { restEnd: null, picking: false, menuOpen: false }); },
+    backToSession: function () { go('session', { restEnd: null, picking: false, menuOpen: false, ssAlt: null, kp: null }); },
     pickTab: function (el) {
       var v = el.dataset.a, xi = S.exIdx, e = work(S.sid)[xi];
       if (v === 'Alternative') { S.picking = !e.alt; S.aq = ''; return render(); }
@@ -786,16 +955,38 @@
     toggleSet: function (el) {
       var e = E_(el.dataset.i), x = e.sets[+el.dataset.j], now = !x.done;
       x.done = now; e.done = e.sets.every(function (y) { return y.done; });
-      if (now) { startClock(S.sid); if (D.settings.restOn) S.restEnd = Date.now() + (e.unit === 'kg' ? D.settings.restKg : D.settings.restBw) * 1000; }
+      // In a superset the rest starts only after the last exercise of the round.
+      var ss = el.dataset.ss, restNow = ss === undefined || ss !== '';
+      if (now) { startClock(S.sid); if (D.settings.restOn && restNow) { S.restEnd = Date.now() + (e.unit === 'kg' ? D.settings.restKg : D.settings.restBw) * 1000; S.restRound = ss ? +ss : null; } }
       commit();
     },
     exAddSet: function (el) { var e = E_(el.dataset.i), l = e.sets[e.sets.length - 1] || { kg: '', reps: '' }; e.sets.push({ kg: l.kg, reps: l.reps, done: false }); e.done = false; commit(); },
-    logNext: function () {
-      var list = work(S.sid), xi = S.exIdx, e = list[xi];
-      e.sets.forEach(function (y) { y.done = true; }); e.done = true; e.open = false; startClock(S.sid); save();
-      if (xi >= list.length - 1) go('session', { restEnd: null, picking: false });
-      else go('exercise', { exIdx: xi + 1, restEnd: null, picking: false, aq: '' });
+    ssAddRound: function () {
+      var list = work(S.sid);
+      (supersetOf(list, S.exIdx) || []).forEach(function (k) { var y = list[k], l = y.sets[y.sets.length - 1] || { kg: '', reps: '' }; y.sets.push({ kg: l.kg, reps: l.reps, done: false }); y.done = false; });
+      commit();
     },
+    openSsAlt: function (el) { S.ssAlt = +el.dataset.i; S.aq = ''; render(); },
+    closeSsAlt: function () { S.ssAlt = null; S.aq = ''; render(); },
+    chooseSsAlt: function (el) { var e = work(S.sid)[S.ssAlt]; if (e) resetTo(e, el.dataset.a || null); S.ssAlt = null; S.aq = ''; commit(); },
+    logNext: function () {
+      var list = work(S.sid), xi = S.exIdx, idx = supersetOf(list, xi) || [xi], last = idx[idx.length - 1];
+      idx.forEach(function (k) { var e = list[k]; e.sets.forEach(function (y) { y.done = true; }); e.done = true; e.open = false; });
+      startClock(S.sid); save();
+      if (last >= list.length - 1) go('session', { restEnd: null, picking: false, ssAlt: null });
+      else go('exercise', { exIdx: last + 1, restEnd: null, picking: false, aq: '', ssAlt: null });
+    },
+    openKp: function (el) {
+      var i = +el.dataset.i, j = +el.dataset.j, e = E_(i), x = e.sets[j];
+      var v = num(x.kg); if (v === null) { var p = e.sets.filter(function (y) { return num(y.kg) !== null; })[0]; v = p ? num(p.kg) : 20; }
+      var ss = S.screen === 'exercise' ? supersetOf(work(S.sid), S.exIdx) : null;
+      var lbl = ss ? LET[ss.indexOf(i)] + (j + 1) + ' · ' + (e.alt || e.name)
+        : (e.alt || e.name) + ' · ' + (S.screen === 'exercise' && /^Top set/i.test(e.target) ? (j === 0 ? 'TOP' : 'B' + j) : 'set ' + (j + 1));
+      S.kp = { i: i, j: j, label: lbl, w: Math.max(0, Math.min(250, Math.floor(v))), h: v - Math.floor(v) >= 0.25 ? 1 : 0 };
+      render();
+    },
+    kpCancel: function () { S.kp = null; render(); },
+    kpDone: function () { var k = S.kp; if (k) { var e = E_(k.i); if (e && e.sets[k.j]) e.sets[k.j].kg = k.w + (k.h ? 0.5 : 0); } S.kp = null; commit(); },
     restAdj: function (el) { var d = +el.dataset.d * 1000; S.restEnd = Math.max(Date.now() + 1000, (S.restEnd || Date.now()) + d); render(); },
     restSkip: function () { S.restEnd = null; render(); },
     openMenu: function () { S.menuOpen = true; render(); },
@@ -839,7 +1030,8 @@
   app.addEventListener('pointerdown', function (ev) {
     var card = ev.target.closest('.card[data-swipe]'); if (!card) return;
     if (ev.target.closest('button:not([data-card-open]), a, input, select, label')) return;
-    drag = { card: card, i: +card.dataset.swipe, x: ev.clientX, y: ev.clientY, pid: ev.pointerId, captured: false, rev: card.classList.contains('shifted'), revW: +card.dataset.revw, dx: 0, onTitle: !!ev.target.closest('[data-card-open]') };
+    drag = { card: card, i: +card.dataset.swipe, x: ev.clientX, y: ev.clientY, pid: ev.pointerId, captured: false, rev: card.classList.contains('shifted'), revW: +card.dataset.revw, dx: 0,
+      onTitle: !!ev.target.closest('[data-card-open]'), onMain: !!ev.target.closest('.card-main') };
   });
   app.addEventListener('pointermove', function (ev) {
     if (!drag || ev.pointerId !== drag.pid) return;
@@ -865,7 +1057,13 @@
       if (cancelled) return;
       if (d.rev) { S.revealed = null; suppressClick = true; setTimeout(function () { suppressClick = false; }, 0); return render(); }
       var e = work(S.sid)[d.i];
-      if (!d.onTitle && !(e.open && e.done)) go('exercise', { exIdx: d.i, picking: false, aq: '', restEnd: null, menuOpen: false });
+      // Tapping the top of an expanded card closes it and puts it back to not done,
+      // so a card swiped by mistake can be dismissed without filling it in.
+      if (e.open && e.done) {
+        if (!d.onMain) return;
+        setDoneEx(d.i, false); suppressClick = true; setTimeout(function () { suppressClick = false; }, 0); return commit();
+      }
+      if (!d.onTitle) go('exercise', { exIdx: d.i, picking: false, aq: '', restEnd: null, menuOpen: false });
       return;
     }
     suppressClick = true; setTimeout(function () { suppressClick = false; }, 0);
@@ -878,6 +1076,65 @@
   }
   app.addEventListener('pointerup', function (ev) { endDrag(ev, false); });
   app.addEventListener('pointercancel', function (ev) { endDrag(ev, true); });
+
+  // ---------- swipe the week strip to browse past weeks; swipe a past workout left to pin ----------
+  var hs = null;
+  app.addEventListener('pointerdown', function (ev) {
+    var wEl = ev.target.closest('[data-wswipe]'), pEl = ev.target.closest('[data-pswipe]');
+    if (!wEl && !pEl) return;
+    if (wEl && ev.target.closest('button:not(.circ)')) return;
+    hs = { kind: wEl ? 'week' : 'past', el: wEl ? wEl.querySelector('.days') : pEl, cap: wEl || pEl, id: pEl ? pEl.dataset.pswipe : null, x: ev.clientX, y: ev.clientY, pid: ev.pointerId, captured: false, dx: 0 };
+  });
+  app.addEventListener('pointermove', function (ev) {
+    if (!hs || ev.pointerId !== hs.pid) return;
+    var dx = ev.clientX - hs.x, dy = ev.clientY - hs.y;
+    if (!hs.captured) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { hs = null; return; }
+      if (Math.abs(dx) > 8) { hs.captured = true; try { hs.cap.setPointerCapture(hs.pid); } catch (e) { /* ignore */ } hs.el.classList.add('dragging'); }
+    }
+    if (!hs.captured) return;
+    hs.dx = dx;
+    if (hs.kind === 'week') {
+      var t = (S.wk || 0) >= 0 && dx < 0 ? dx / 4 : dx;
+      hs.el.style.transform = 'translateX(' + t + 'px)'; hs.el.style.opacity = 1 - Math.min(Math.abs(t), 160) / 320;
+    } else {
+      var base = S.pastRev === hs.id ? -PIN_W : 0;
+      hs.el.style.transform = 'translateX(' + Math.max(-140, Math.min(0, dx + base)) + 'px)';
+    }
+  });
+  function endHs(ev, cancelled) {
+    if (!hs || ev.pointerId !== hs.pid) return;
+    var d = hs; hs = null;
+    if (!d.captured) return;
+    suppressClick = true; setTimeout(function () { suppressClick = false; }, 0);
+    d.el.classList.remove('dragging');
+    if (cancelled) return render();
+    if (d.kind === 'week') {
+      var wk = S.wk || 0;
+      if (d.dx > 50) { S.wk = wk - 1; S.wday = null; }
+      else if (d.dx < -50 && wk < 0) { S.wk = wk + 1; S.wday = null; }
+    } else {
+      var fin = d.dx + (S.pastRev === d.id ? -PIN_W : 0);
+      S.pastRev = fin < -PIN_W / 2 ? d.id : null;
+    }
+    render();
+  }
+  app.addEventListener('pointerup', function (ev) { endHs(ev, false); });
+  app.addEventListener('pointercancel', function (ev) { endHs(ev, true); });
+
+  // ---------- weight wheel ----------
+  app.addEventListener('scroll', function (ev) {
+    var col = ev.target; if (!S.kp || !col.getAttribute || !col.getAttribute('data-kp')) return;
+    var key = col.getAttribute('data-kp'), max = key === 'w' ? 250 : 1;
+    var idx = Math.max(0, Math.min(max, Math.round(col.scrollTop / KP_H)));
+    if (S.kp[key] === idx) return;
+    S.kp[key] = idx;
+    var v = app.querySelector('[data-kp-val]'); if (v) v.textContent = kpText();
+  }, true);
+  app.addEventListener('click', function (ev) {
+    var it = ev.target.closest('[data-kp] > [data-v]'); if (!it) return;
+    var col = it.parentNode; col.scrollTo({ top: +it.getAttribute('data-v') * KP_H, behavior: 'smooth' });
+  });
 
   // ---------- clock ----------
   setInterval(function () {
