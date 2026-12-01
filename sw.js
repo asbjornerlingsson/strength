@@ -1,6 +1,6 @@
 // Offline support: app shell cache-first, program.json network-first.
-const CACHE = 'strength-v1';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'program.json', 'manifest.webmanifest', 'icon.svg'];
+const CACHE = 'strength-v2';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'program.json', 'manifest.webmanifest', 'favicon.png', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
